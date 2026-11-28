@@ -27,6 +27,14 @@ Microsoft Excel 2019, Excel 2021/2024 oder Microsoft 365. Ältere Versionen und 
 
 ## Änderungen
 
+### 1.2
+- Neues Blatt Übersicht mit Links zu allen Blättern, dazu der Link ⌂ Übersicht auf jedem Blatt
+- Neu: Heute (nächste 8 Tage mit freier Tagauswahl, Überfälliges, Rückblick auf die letzten 7 Tage)
+- Neu: Woche, Tagesplan (mit Pausen, Aufbruch und Rückfahrt bei Terminen vor Ort), Fristen, Wochenaufwand und Jahreskalender
+- Registerfarben nach Gruppen, feste Statusfarben (erledigt grün, in Arbeit gelb, offen rot, überfällig orange)
+- Alle neuen Blätter nutzen nur klassische Formeln und laufen auch in Excel 2019
+- Ideen für spätere Versionen: [TODO.md](TODO.md)
+
 ### 1.1
 - Auswahlliste für den LV-Typ im Studienfortschritt, mit Bedeutungen im Blatt Einstellungen (erweiterbar)
 - Neues Blatt FAQ mit häufigen Fragen und Problemen
