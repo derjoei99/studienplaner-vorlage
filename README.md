@@ -40,7 +40,7 @@ Neue Struktur. Dateien aus 1.x lassen sich nicht direkt übernehmen, eigene Term
 - Formeln nutzen benannte Bereiche statt fester Zellbereiche
 - Voraussetzung: Microsoft 365 oder Excel 2021/2024 (dynamische Arrays)
 
-- Dateien in 2.0: Studienplaner-Vorlage (Platzhalternamen, universell) und Studienplaner-Vorlage-Master (Beispiel mit Masterlehrplan). Die Varianten Bachelor, Diplomstudium, Dreiklang und Offen gibt es weiterhin in Version 1.2.
+- Dateien in 2.0: Studienplaner-Vorlage (Platzhalternamen, universell), Studienplaner-Vorlage-Master (Beispiel mit Masterlehrplan), Studienplaner-Vorlage-Bachelor (6 Semester), Studienplaner-Vorlage-Diplomstudium (8 Semester) und Studienplaner-Vorlage-Offen-Doktorat-Projekte (6 Phasen). Die Varianten Bachelor, Diplomstudium und Offen haben einen einfacheren Studienfortschritt ohne Diagramme. Der Studienplaner-Dreiklang bleibt in Version 1.2.
 
 #### Umstieg von 1.x
 Terminliste öffnen, Datum, Von, Bis, Termin und Art aus der alten Datei in die gleichnamigen Spalten kopieren. Tag, Status und Kurzname berechnet die Vorlage selbst.
