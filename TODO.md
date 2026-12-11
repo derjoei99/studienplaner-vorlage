@@ -4,7 +4,7 @@ Eine lose Sammlung, was in der Vorlage noch dazukommen kann. Reihenfolge und Ums
 
 ## Planung
 
-- [ ] Ganzjahreskalender mit frei wählbarer Länge (3 bis 72 Monate) und Farbschemata
+- [x] Ganzjahreskalender mit frei wählbarer Länge und Farbschemata (Version 2.0)
 - [ ] Lernplan-Vorschlag: ECTS eines Fachs auf die Wochen bis zur Prüfung verteilen
 - [ ] Prüfungsphase mit Countdown und Lernblöcken pro Prüfung
 - [ ] Wiederkehrende Termine (zum Beispiel jeden Dienstag bis Semesterende) mit einem Eintrag anlegen

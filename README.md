@@ -23,9 +23,27 @@ Frühere Versionen bleiben unter [Releases](../../releases) verfügbar, zum Beis
 
 ## Voraussetzungen
 
-Microsoft Excel 2019, Excel 2021/2024 oder Microsoft 365. Ältere Versionen und andere Programme (Google Tabellen, LibreOffice, Numbers) zeigen einzelne Funktionen nicht oder anders an.
+Version 2.0: Microsoft 365 oder Excel 2021/2024. Version 1.x: Microsoft Excel 2019, Excel 2021/2024 oder Microsoft 365. Ältere Versionen und andere Programme (Google Tabellen, LibreOffice, Numbers) zeigen einzelne Funktionen nicht oder anders an.
 
 ## Änderungen
+
+### 2.0
+Neue Struktur. Dateien aus 1.x lassen sich nicht direkt übernehmen, eigene Termine müssen in die neue Terminliste kopiert werden (Hinweis unten).
+- Terminliste: Datum mit Tag in einer Zelle, getrennte Spalten für Von und Bis, Spalte Verschoben auf, Status berechnet mit Override
+- Neue Arten: Präsentation, Mündliche Prüfung, Prüfungsvorbereitung (erweiterbar)
+- Alle Auswahllisten zentral in den Einstellungen, erweiterbar
+- Namen-Tabelle mit vollen Namen und Kurzformen für Kalender und Übersichten
+- Neu: Zeitraum (Woche, Monat, Semester oder Jahr) mit Zählern nach Art und Status, nächstem Termin mit Uhrzeit und "Tage bis Ende der Woche, des Monats, des Semesters oder des Jahres"
+- Neu: Ganzjahreskalender mit wählbarer Länge und Farbschema, Hintergrundfarbe aller Blätter wählbar
+- Neu: Prüfblatt für Datenqualität (doppelte Termine, fehlende Namen oder Arten, Ende vor Beginn, Daten außerhalb der Semester)
+- Fehlerwerte werden gelb markiert
+- Formeln nutzen benannte Bereiche statt fester Zellbereiche
+- Voraussetzung: Microsoft 365 oder Excel 2021/2024 (dynamische Arrays)
+
+- Dateien in 2.0: Studienplaner-Vorlage (Platzhalternamen, universell) und Studienplaner-Vorlage-Master (Beispiel mit Masterlehrplan). Die Varianten Bachelor, Diplomstudium, Dreiklang und Offen gibt es weiterhin in Version 1.2.
+
+#### Umstieg von 1.x
+Terminliste öffnen, Datum, Von, Bis, Termin und Art aus der alten Datei in die gleichnamigen Spalten kopieren. Tag, Status und Kurzname berechnet die Vorlage selbst.
 
 ### 1.2
 - Neues Blatt Übersicht mit Links zu allen Blättern, dazu der Link ⌂ Übersicht auf jedem Blatt
