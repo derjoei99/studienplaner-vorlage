@@ -8,8 +8,8 @@ Die Dateien stehen unter [Releases](../../releases/latest).
 
 | Datei | Für |
 |---|---|
-| `Studienplaner-Vorlage.xlsx` | Bachelor und Master in einer Datei, Auswahl auf der Startseite |
-| `Studienplaner-Dreiklang.xlsx` | Bachelor, Master und Diplomstudium in einer Datei, Auswahl auf der Startseite |
+| `Studienplaner-Vorlage.xlsx` | Bachelor und Master in einer Datei, Startblatt mit Links, Blattkürzel BA, MA, DI |
+| `Studienplaner-Dreiklang.xlsx` | Bachelor, Master und Diplomstudium in einer Datei, Startblatt mit Links, Blattkürzel BA, MA, DI |
 | `Studienplaner-Vorlage-Bachelor.xlsx` | Bachelorstudium (6 Semester) |
 | `Studienplaner-Vorlage-Master.xlsx` | Masterstudium (4 Semester) |
 | `Studienplaner-Vorlage-Diplomstudium.xlsx` | Diplomstudium (8 Semester, zwei Studienabschnitte) |
@@ -40,7 +40,7 @@ Neue Struktur. Dateien aus 1.x lassen sich nicht direkt übernehmen, eigene Term
 - Formeln nutzen benannte Bereiche statt fester Zellbereiche
 - Voraussetzung: Microsoft 365 oder Excel 2021/2024 (dynamische Arrays)
 
-- Dateien in 2.0: Studienplaner-Vorlage (Platzhalternamen, universell), Studienplaner-Vorlage-Master (Beispiel mit Masterlehrplan), Studienplaner-Vorlage-Bachelor (6 Semester), Studienplaner-Vorlage-Diplomstudium (8 Semester) und Studienplaner-Vorlage-Offen-Doktorat-Projekte (6 Phasen). Die Varianten Bachelor, Diplomstudium und Offen haben einen einfacheren Studienfortschritt ohne Diagramme. Der Studienplaner-Dreiklang bleibt in Version 1.2.
+- Dateien in 2.0: Studienplaner-Vorlage (Platzhalternamen, universell), Studienplaner-Vorlage-Master (Beispiel mit Masterlehrplan), Studienplaner-Vorlage-Bachelor (6 Semester), Studienplaner-Vorlage-Diplomstudium (8 Semester) und Studienplaner-Vorlage-Offen-Doktorat-Projekte (6 Phasen). Die Varianten Bachelor, Diplomstudium und Offen haben einen einfacheren Studienfortschritt ohne Diagramme. Studienplaner-Dreiklang vereint Bachelor, Master und Diplomstudium mit Blattkürzeln BA, MA und DI; jeder Pfad hat eigene Einstellungen.
 
 #### Umstieg von 1.x
 Terminliste öffnen, Datum, Von, Bis, Termin und Art aus der alten Datei in die gleichnamigen Spalten kopieren. Tag, Status und Kurzname berechnet die Vorlage selbst.
