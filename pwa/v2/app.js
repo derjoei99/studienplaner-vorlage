@@ -8,9 +8,15 @@ const SEITEN=[['heute','Heute','📅'],['termine','Alle Termine','📋'],['erled
 const FARBE={erledigt:['#548235','#fff'],'in Arbeit':['#FFFF00','#000'],offen:['#C00000','#fff'],überfällig:['#ED7D31','#fff'],abgesagt:['#FF7C80','#7F0000'],verschoben:['#9DC3E6','#1F3864']};
 const FR=['Abgabe','Prüfung','Mündliche Prüfung','Präsentation'];
 let db=null,seite=0,cal={m:'monat',d:new Date(),sel:''};
-const save=()=>localStorage.setItem(KEY,JSON.stringify(db));
-const art=()=>localStorage.getItem(ART)||'';
-const eig=()=>JSON.parse(localStorage.getItem(EIG)||'[]');
+const PL='sp2-profile',AK='sp2-aktiv';
+const profile=()=>{let l=JSON.parse(localStorage.getItem(PL)||'null');if(!l){l=[{id:'p0',name:'Profil 1',art:localStorage.getItem(ART)||''}];localStorage.setItem(PL,JSON.stringify(l))}return l};
+const setP=l=>localStorage.setItem(PL,JSON.stringify(l));
+const prof=()=>profile().find(p=>p.id===localStorage.getItem(AK))||profile()[0];
+const key=()=>prof().id==='p0'?KEY:'sp2-db-'+prof().id;
+const save=()=>localStorage.setItem(key(),JSON.stringify(db));
+const art=()=>prof().art||'';
+const eig=()=>JSON.parse(localStorage.getItem(EIG+prof().id)||'[]');
+const wort=()=>art()==='Projektmanagement'?'Arbeitspaket':'Fach';
 const jetzt=()=>new Date();
 const fmt=d=>d?new Intl.DateTimeFormat('de-AT',{day:'2-digit',month:'2-digit',year:'numeric'}).format(C.parse(d)):'';
 const fach=id=>db.fach.find(f=>f.id===id);
@@ -53,7 +59,10 @@ kalender(){const z=zeitr(),m=cal.m,d=cal.d,evs=C.events(db),E=eig();
   else if(m==='jahr')body=`<div class="jg">${[...Array(12).keys()].map(i=>`<div class="jm"><b data-jm="${i}">${new Intl.DateTimeFormat('de-AT',{month:'long'}).format(new Date(d.getFullYear(),i,1))}</b>${grid(d.getFullYear(),i,true,evs)}</div>`).join('')}</div>`;
   else body=tbl(sel);
   return `<h2>Kalender</h2>${seg}${nav}${body}`},
-fortschritt(){const fs=C.fortschritt(db,C.events(db),jetzt(),db.einstellung),m=cal.fp||'gesamt';
+fortschritt(){const fs=C.fortschritt(db,C.events(db),jetzt(),db.einstellung),m=cal.fp||'gesamt',W=wort();
+  const sems=db.semester.filter(s=>s.art==='Semester');
+  const FF=`<details class="neu"><summary>${W} anlegen</summary><form id="ff"><input name="name" placeholder="Name" required><input name="ects" type="number" min="0" step="0.5" placeholder="ECTS" required><select name="semester_id">${sems.map(s=>`<option value="${esc(s.id)}">${esc(s.name)}</option>`).join('')}</select><button>Speichern</button></form></details><details class="neu"><summary>Semester / Phase anlegen</summary><form id="sf"><input name="name" placeholder="Name, z. B. 1. Semester" required><input type="date" name="beginn" required><input type="date" name="ende" required><button>Speichern</button></form></details>`;
+  if(!fs.length)return `<h2>${name(4)}</h2><p>Noch nichts angelegt.</p>${FF}`;
   const ord=db.semester.map(s=>s.id),sn=id=>{const s=db.semester.find(x=>x.id===id);return s?s.name:'ohne Semester'};
   const ids=[...new Set(fs.map(x=>x.fach.semester_id||''))].sort((p,q)=>ord.indexOf(p)-ord.indexOf(q));
   const agg=l=>{const e=l.reduce((s,x)=>s+(Number(x.fach.ects)||0),0),d=l.filter(x=>x.erledigt).reduce((s,x)=>s+(Number(x.fach.ects)||0),0);return{e,d,p:e?Math.round(d/e*100):0,n:l.length,nd:l.filter(x=>x.erledigt).length}};
@@ -66,7 +75,7 @@ fortschritt(){const fs=C.fortschritt(db,C.events(db),jetzt(),db.einstellung),m=c
     body=`<div class="top"><div class="donut" style="--p:${g.p}"><b>${g.p}%</b></div><div><p><b>${g.d}</b> von ${g.e} ECTS erledigt</p><p>${g.nd} von ${g.n} Fächern erledigt</p><p>ECTS-Countdown: ${C.ectsCountdown(fs)}</p></div></div><h2>Pro Semester</h2>${ids.map(i=>{const s=agg(fs.filter(x=>(x.fach.semester_id||'')===i));return `<div class="sr"><span>${esc(sn(i))}</span>${bar(s.p)}<span>${s.d}/${s.e} ECTS</span></div>`}).join('')}<h2>Alle Fächer</h2>${T(fs)}`}
   else{const l=fs.filter(x=>(x.fach.semester_id||'')===m),s=agg(l);
     body=`<div class="top"><div class="donut" style="--p:${s.p}"><b>${s.p}%</b></div><div><p><b>${esc(sn(m))}</b></p><p>${s.d} von ${s.e} ECTS erledigt</p><p>${s.nd} von ${s.n} Fächern erledigt</p></div></div>${T(l)}`}
-  return `<h2>${name(4)}</h2>${seg}${body}`},
+  return `<h2>${name(4)}</h2>${seg}${body}${FF}`},
 fristen(){const j=jetzt(),evs=C.events(db).filter(e=>FR.includes(e.art)&&!['erledigt','abgesagt'].includes(e.status_eingabe)).sort((a,b)=>C.ende(a)-C.ende(b));
   const r=evs.map(e=>{const d=C.tageBis(C.ende(e),j),f=fach(e.fach_id),c=d<0?'#7F0000':d<=3?'#C00000':d<=7?'#ED7D31':'#548235';
     return `<tr><td>${fmt(e.datum)}</td><td>${esc(e.titel)}</td><td>${f?esc(f.kurzname||f.name):''}</td><td><span class="chip" style="background:${c};color:#fff">${d<0?'überfällig':d===0?'heute':d+' Tage'}</span></td></tr>`}).join('');
@@ -74,13 +83,14 @@ fristen(){const j=jetzt(),evs=C.events(db).filter(e=>FR.includes(e.art)&&!['erle
 };
 document.head.insertAdjacentHTML('beforeend','<style>.bar{flex:1;height:14px;background:#ddd;border-radius:7px;overflow:hidden}.bar i{display:block;height:100%;background:#217346}.sr{display:flex;align-items:center;gap:8px;margin:6px 0}.sr span:first-child{width:110px}.sr span:last-child{width:90px;text-align:right}.top{display:flex;align-items:center;gap:16px;margin:8px 0}.donut{flex:none;width:112px;height:112px;border-radius:50%;display:grid;place-items:center;background:conic-gradient(#217346 calc(var(--p)*1%),#ddd 0)}.donut b{width:78px;height:78px;border-radius:50%;background:#fff;display:grid;place-items:center;font-size:1.2rem}</style>');
 function render(){
-  $('main').innerHTML=P[SEITEN[seite][0]]();
-  $('#lab').textContent=name(seite);$('#art').textContent=art()||'Einrichtung';
+  let h;try{h=P[SEITEN[seite][0]]()}catch(e){h='<p>Fehler: '+esc(e.message)+'</p>'}
+  $('main').innerHTML=h;
+  $('#lab').textContent=name(seite);$('#art').textContent=prof().name+' · '+(art()||'Einrichtung');
   $('#dots').innerHTML=SEITEN.map((_,i)=>`<span class="${i===seite?'a':''}"></span>`).join('');
 }
 function go(i){seite=(i+SEITEN.length)%SEITEN.length;render();scrollTo(0,0)}
 function menu(hinweis){const ov=$('#ov');ov.hidden=false;
-  ov.innerHTML=`<button id="mx">Schließen</button>${hinweis?`<p><b>${esc(hinweis)}</b></p>`:''}<div class="tiles">${SEITEN.map((s,i)=>`<button class="tile${i===seite?' a':''}" data-g="${i}">${s[2]}<br>${esc(name(i))}</button>`).join('')}</div><h2>Einrichtung</h2><div class="ch">${ARTEN.map(a=>`<button data-a="${a}" class="${a===art()?'a':''}">${a}</button>`).join('')}</div><h2>Daten</h2><input id="pw" type="password" placeholder="Passwort" autocomplete="off" value="${esc((JSON.parse(localStorage.getItem(PW)||'{}')).pw||'')}"> <button id="cl">Excel aus der Cloud laden</button><p id="cm"></p><button id="ics">Kalender exportieren (.ics)</button> ${db.meta&&db.meta.beispiel?'':'<button id="rs">Alle Daten zurücksetzen</button>'}`}
+  ov.innerHTML=`<button id="mx">Schließen</button>${hinweis?`<p><b>${esc(hinweis)}</b></p>`:''}<div class="tiles">${SEITEN.map((s,i)=>`<button class="tile${i===seite?' a':''}" data-g="${i}">${s[2]}<br>${esc(name(i))}</button>`).join('')}</div><h2>Profile</h2><div class="ch">${profile().map(p=>`<button data-pf="${esc(p.id)}" class="${p.id===prof().id?'a':''}">${esc(p.name)}</button>`).join('')}</div><form id="pf"><input name="name" placeholder="Neues Profil, z. B. Master 2" required><select name="art">${ARTEN.map(a=>`<option>${a}</option>`).join('')}</select><button>Profil anlegen</button></form><button id="pr">Umbenennen</button> ${profile().length>1?'<button id="pd">Profil löschen</button>':''}<h2>Art dieses Profils</h2><div class="ch">${ARTEN.map(a=>`<button data-a="${a}" class="${a===art()?'a':''}">${a}</button>`).join('')}</div><h2>Daten</h2><input id="pw" type="password" placeholder="Passwort" autocomplete="off" value="${esc((JSON.parse(localStorage.getItem(PW)||'{}')).pw||'')}"> <button id="cl">Excel aus der Cloud laden</button><p id="cm"></p><button id="ics">Kalender exportieren (.ics)</button> ${db.meta&&db.meta.beispiel?'':'<button id="rs">Alle Daten zurücksetzen</button>'}`}
 async function cloud(){const m=$('#cm'),p=$('#pw').value.trim();if(!p){m.textContent='Bitte Passwort eingeben.';return}
   localStorage.setItem(PW,JSON.stringify({pw:p}));m.textContent='Lade ...';
   try{const r=await fetch(WORKER,{headers:{Authorization:'Bearer '+p},cache:'no-store'});
@@ -100,7 +110,10 @@ document.addEventListener('click',ev=>{const t=ev.target,g=s=>t.closest(s);let x
   if(g('#mb')||g('#art'))return menu();
   if(g('#mx')){$('#ov').hidden=true;return}
   if(x=g('[data-g]')){$('#ov').hidden=true;return go(Number(x.dataset.g))}
-  if(x=g('[data-a]')){localStorage.setItem(ART,x.dataset.a);render();return menu()}
+  if(x=g('[data-pf]')){localStorage.setItem(AK,x.dataset.pf);cal.fp='';cal.sel='';cal.m='monat';laden().then(()=>{render();menu()});return}
+  if(g('#pr')){const n=prompt('Neuer Name',prof().name);if(n){const l=profile();l.find(p=>p.id===prof().id).name=n;setP(l);render();menu()}return}
+  if(g('#pd')){if(confirm('Profil "'+prof().name+'" mit allen lokalen Daten löschen?')){const k=key(),id=prof().id;localStorage.removeItem(k);setP(profile().filter(p=>p.id!==id));localStorage.setItem(AK,profile()[0].id);laden().then(()=>{render();menu()})}return}
+  if(x=g('[data-a]')){const l=profile();l.find(p=>p.id===prof().id).art=x.dataset.a;setP(l);render();return menu()}
   if(g('#cl'))return cloud();if(g('#ics'))return ics();
   if(g('#rs')){if(confirm('Alle lokalen Daten löschen? Die Excel-Datei in der Cloud bleibt unberührt.')){localStorage.removeItem(KEY);location.reload()}return}
   if(g('#pv'))return go(seite-1);if(g('#nx'))return go(seite+1);
@@ -109,7 +122,7 @@ document.addEventListener('click',ev=>{const t=ev.target,g=s=>t.closest(s);let x
   if(x=g('[data-fp]')){cal.fp=x.dataset.fp;render();return}
   if(x=g('[data-cm]')){cal.m=x.dataset.cm;cal.sel='';render();return}
   if(g('#eg')){const n=prompt('Name der Ansicht (z. B. Prüfungsphase)'),a=prompt('Beginn (JJJJ-MM-TT)'),b=prompt('Ende (JJJJ-MM-TT)');
-    if(n&&!isNaN(Date.parse(a))&&!isNaN(Date.parse(b))){const l=eig();l.push({n,a,b});localStorage.setItem(EIG,JSON.stringify(l));cal.m='e'+(l.length-1);render()}return}
+    if(n&&!isNaN(Date.parse(a))&&!isNaN(Date.parse(b))){const l=eig();l.push({n,a,b});localStorage.setItem(EIG+prof().id,JSON.stringify(l));cal.m='e'+(l.length-1);render()}return}
   if(g('#cp')||g('#cn')){const s=g('#cp')?-1:1,d=cal.d,m=cal.m;cal.sel='';
     cal.d=m==='tag'?new Date(d.getFullYear(),d.getMonth(),d.getDate()+s):m==='woche'?new Date(d.getFullYear(),d.getMonth(),d.getDate()+7*s):m==='monat'?new Date(d.getFullYear(),d.getMonth()+s,1):m==='semester'?new Date(d.getFullYear(),d.getMonth()+6*s,1):new Date(d.getFullYear()+s,0,1);render();return}
   if(x=g('[data-jm]')){cal.d=new Date(cal.d.getFullYear(),Number(x.dataset.jm),1);cal.m='monat';render();return}
@@ -118,11 +131,14 @@ document.addEventListener('click',ev=>{const t=ev.target,g=s=>t.closest(s);let x
 document.addEventListener('submit',ev=>{ev.preventDefault();const d=Object.fromEntries(new FormData(ev.target));
   if(ev.target.id==='nf'){db.ereignis.push({id:'T'+Date.now(),datum:d.datum,von:d.von,bis:d.bis,fach_id:d.fach_id||null,titel:d.titel,art:d.art,status_eingabe:'offen',verschoben_auf:'',quelle:'manuell',notiz:'',serie_id:'',ext_uid:''})}
   else if(ev.target.id==='ef'){db.erledigung.push({id:'G'+Date.now(),datum:d.bis,erledigen_bis:d.bis,von:'',bis:'',fach_id:d.fach_id||null,titel:d.titel,status_eingabe:'offen'})}
+  else if(ev.target.id==='ff'){db.fach.push({id:'F'+Date.now(),name:d.name,kurzname:d.name.slice(0,8),farbe:'#217346',ects:Number(d.ects)||0,reihenfolge:db.fach.length+1,semester_id:d.semester_id||''})}
+  else if(ev.target.id==='sf'){db.semester.push({id:'S'+Date.now(),name:d.name,art:'Semester',beginn:d.beginn,ende:d.ende})}
+  else if(ev.target.id==='pf'){const l=profile(),id='p'+Date.now();l.push({id,name:d.name,art:d.art});setP(l);localStorage.setItem(AK,id);cal.fp='';cal.sel='';laden().then(()=>{render();menu()});return}
   else return;save();render()});
-(async()=>{
-  db=JSON.parse(localStorage.getItem(KEY)||'null');
-  if(!db){db=await(await fetch('../data/beispiel.json')).json();save()}
+async function laden(){
+  db=JSON.parse(localStorage.getItem(key())||'null');
+  if(!db){const b=await(await fetch('../data/beispiel.json')).json();db=prof().id==='p0'?b:{...b,meta:{},fach:[],semester:[],ereignis:[],erledigung:[],note:[]};save()}
   db.erledigung=db.erledigung||[];db.note=db.note||[];db.semester=db.semester||[];db.ereignis=db.ereignis||[];db.fach=db.fach||[];
   db.einstellung=Object.assign({vorlauf_in_arbeit_tage:7,wochen_bis_fach_erledigt:4},db.einstellung||{});
-  render();if(!art())menu('Willkommen! Wähle zuerst deine Einrichtung.');
-})();
+}
+(async()=>{await laden();render();if(!art())menu('Willkommen! Wähle zuerst deine Einrichtung.')})();
