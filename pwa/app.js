@@ -1,5 +1,6 @@
 
 import*as C from './core.js';
+import*as X from './xlsx-import.js';
 const KEY='planer-db';
 let db=JSON.parse(localStorage.getItem(KEY)||'null');
 const $=s=>document.querySelector(s);
@@ -12,7 +13,7 @@ const jetzt=()=>new Date();
 async function init(){
   if(!db){db=await (await fetch('data/beispiel.json')).json();save()}
   document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>show(b.dataset.v));
-  show('heute');
+  show(db.meta&&db.meta.beispiel?'termine':'heute');
   if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js');
 }
 function show(v){$('main').innerHTML=V[v]();if(W[v])W[v]()}
@@ -29,7 +30,8 @@ fortschritt(){const fs=C.fortschritt(db,C.events(db),jetzt(),db.einstellung);
 pruefblatt(){const f=C.pruefblatt(db,C.events(db));
   return `<h2>Prüfblatt</h2>${f.length?`<table>${f.map(x=>`<tr style="background:#FFFF00;color:#000"><td>${x.id}</td><td>${x.fehler}</td></tr>`).join('')}</table>`:'<p>Keine Fehler gefunden.</p>'}`},
 termine(){const o=db.einstellung.listen;const opt=a=>a.map(x=>`<option>${x}</option>`).join('');
-  return `<h2>Termine</h2><form id="f"><input type="date" name="datum" required><input type="time" name="von"><input type="time" name="bis"><select name="fach_id"><option value="">kein Fach</option>${db.fach.map(f=>`<option value="${f.id}">${f.name}</option>`).join('')}</select><input name="titel" placeholder="Titel"><select name="art">${opt(o.art)}</select><label>Serie jeden Samstag bis <input type="date" name="serie_bis"></label><button>Speichern</button></form>${tbl(C.events(db),false)}<hr><h3>Import und Export</h3><button id="ex">JSON exportieren</button> <input type="file" id="im" accept=".json"> <input type="file" id="ics" accept=".ics"><div id="icsout"></div>`}
+  const hint=db.meta&&db.meta.beispiel?'<p><b>Beispieldaten aktiv.</b> Wähle unten deine Excel-Datei. Sie ersetzt die Beispieldaten ohne weitere Rückfrage.</p>':'';
+  return `<h2>Termine</h2>${hint}<form id="f"><input type="date" name="datum" required><input type="time" name="von"><input type="time" name="bis"><select name="fach_id"><option value="">kein Fach</option>${db.fach.map(f=>`<option value="${f.id}">${f.name}</option>`).join('')}</select><input name="titel" placeholder="Titel"><select name="art">${opt(o.art)}</select><label>Serie jeden Samstag bis <input type="date" name="serie_bis"></label><button>Speichern</button></form>${tbl(C.events(db),false)}<hr><h3>Import und Export</h3><button id="ex">JSON exportieren</button> <input type="file" id="im" accept=".json"> <input type="file" id="ics" accept=".ics"> <input type="file" id="xl" accept=".xlsx"><div id="icsout"></div>`}
 };
 const W={
 zeitraum(){const draw=()=>{const a=$('#zr').value,j=jetzt(),evs=C.events(db);
@@ -45,6 +47,11 @@ termine(){
     save();show('termine')};
   $('#ex').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(db,null,1)],{type:'application/json'}));a.download='planer.json';a.click()};
   $('#im').onchange=async e=>{db=JSON.parse(await e.target.files[0].text());save();show('termine')};
+  $('#xl').onchange=async e=>{const s=await X.readXlsx(e.target.files[0]);const m=X.mapWorkbook(s,db.einstellung.listen);const r=X.mergeImport(db,m);
+    $('#icsout').innerHTML=`<p>${r.neu.fach.length} neue Fächer, ${r.neu.ereignis.length} neue Termine, ${r.vorhanden} bereits vorhanden</p><ul>${m.hinweise.concat(r.konflikte).map(x=>`<li>${x}</li>`).join('')}</ul><button id="okx">Neue übernehmen</button>`;
+    $('#okx').onclick=()=>{X.applyMerge(db,r);save();show('termine')};
+    if(db.meta&&db.meta.beispiel){const leer={...db,fach:[],ereignis:[],erledigung:[],note:[],semester:db.semester};const r2=X.mergeImport(leer,m);
+      db.fach=r2.neu.fach;db.ereignis=r2.neu.ereignis;db.erledigung=[];db.meta={beispiel:false};save();show('heute')}};
   $('#ics').onchange=async e=>{const r=C.icsAbgleich(db,C.parseICS(await e.target.files[0].text()));
     $('#icsout').innerHTML=`<p>${r.neu.length} neu, ${r.aenderung.length} geändert, ${r.gleich} unverändert</p><button id="ok">Neue übernehmen</button><ul>${r.aenderung.map(a=>`<li>${a.id}: ${a.diff.map(d=>`${d.feld} ${d.alt} zu ${d.neu}`).join(', ')}</li>`).join('')}</ul>`;
     $('#ok').onclick=()=>{r.neu.forEach((n,i)=>db.ereignis.push({...n,id:'I'+Date.now()+i,serie_id:''}));save();show('termine')}}
