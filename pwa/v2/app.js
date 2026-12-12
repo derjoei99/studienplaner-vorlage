@@ -53,13 +53,26 @@ kalender(){const z=zeitr(),m=cal.m,d=cal.d,evs=C.events(db),E=eig();
   else if(m==='jahr')body=`<div class="jg">${[...Array(12).keys()].map(i=>`<div class="jm"><b data-jm="${i}">${new Intl.DateTimeFormat('de-AT',{month:'long'}).format(new Date(d.getFullYear(),i,1))}</b>${grid(d.getFullYear(),i,true,evs)}</div>`).join('')}</div>`;
   else body=tbl(sel);
   return `<h2>Kalender</h2>${seg}${nav}${body}`},
-fortschritt(){const fs=C.fortschritt(db,C.events(db),jetzt(),db.einstellung);
-  return `<h2>${name(4)}</h2><p>ECTS-Countdown: ${C.ectsCountdown(fs)}</p><div class="scroll"><table><tr><th>Fach</th><th>ECTS</th><th>Status</th><th>Offen</th><th>Note</th></tr>${fs.map(x=>`<tr><td style="color:${x.erledigt?'#548235':x.fach.farbe}">${esc(x.fach.name)}</td><td>${x.fach.ects}</td><td>${chip(x.erledigt?'erledigt':'offen')}</td><td>${x.offen}</td><td>${esc(x.note)}</td></tr>`).join('')}</table></div>`},
+fortschritt(){const fs=C.fortschritt(db,C.events(db),jetzt(),db.einstellung),m=cal.fp||'gesamt';
+  const ord=db.semester.map(s=>s.id),sn=id=>{const s=db.semester.find(x=>x.id===id);return s?s.name:'ohne Semester'};
+  const ids=[...new Set(fs.map(x=>x.fach.semester_id||''))].sort((p,q)=>ord.indexOf(p)-ord.indexOf(q));
+  const agg=l=>{const e=l.reduce((s,x)=>s+(Number(x.fach.ects)||0),0),d=l.filter(x=>x.erledigt).reduce((s,x)=>s+(Number(x.fach.ects)||0),0);return{e,d,p:e?Math.round(d/e*100):0,n:l.length,nd:l.filter(x=>x.erledigt).length}};
+  const bar=p=>`<div class="bar"><i style="width:${p}%"></i></div>`;
+  const seg=`<div class="seg"><button data-fp="gesamt" class="${m==='gesamt'?'a':''}">Gesamt</button>${ids.map(i=>`<button data-fp="${esc(i)}" class="${m===i?'a':''}">${esc(sn(i))}</button>`).join('')}</div>`;
+  const trs=l=>l.map(x=>`<tr><td>${esc(sn(x.fach.semester_id||''))}</td><td style="color:${x.erledigt?'#548235':x.fach.farbe}">${esc(x.fach.name)}</td><td>${x.fach.ects}</td><td>${chip(x.erledigt?'erledigt':'offen')}</td><td>${x.offen}</td><td>${esc(x.note)}</td></tr>`).join('');
+  const T=l=>`<div class="scroll"><table><tr><th>Semester</th><th>Fach</th><th>ECTS</th><th>Status</th><th>Offen</th><th>Note</th></tr>${trs(l)}</table></div>`;
+  let body;
+  if(m==='gesamt'){const g=agg(fs);
+    body=`<div class="top"><div class="donut" style="--p:${g.p}"><b>${g.p}%</b></div><div><p><b>${g.d}</b> von ${g.e} ECTS erledigt</p><p>${g.nd} von ${g.n} Fächern erledigt</p><p>ECTS-Countdown: ${C.ectsCountdown(fs)}</p></div></div><h2>Pro Semester</h2>${ids.map(i=>{const s=agg(fs.filter(x=>(x.fach.semester_id||'')===i));return `<div class="sr"><span>${esc(sn(i))}</span>${bar(s.p)}<span>${s.d}/${s.e} ECTS</span></div>`}).join('')}<h2>Alle Fächer</h2>${T(fs)}`}
+  else{const l=fs.filter(x=>(x.fach.semester_id||'')===m),s=agg(l);
+    body=`<div class="top"><div class="donut" style="--p:${s.p}"><b>${s.p}%</b></div><div><p><b>${esc(sn(m))}</b></p><p>${s.d} von ${s.e} ECTS erledigt</p><p>${s.nd} von ${s.n} Fächern erledigt</p></div></div>${T(l)}`}
+  return `<h2>${name(4)}</h2>${seg}${body}`},
 fristen(){const j=jetzt(),evs=C.events(db).filter(e=>FR.includes(e.art)&&!['erledigt','abgesagt'].includes(e.status_eingabe)).sort((a,b)=>C.ende(a)-C.ende(b));
   const r=evs.map(e=>{const d=C.tageBis(C.ende(e),j),f=fach(e.fach_id),c=d<0?'#7F0000':d<=3?'#C00000':d<=7?'#ED7D31':'#548235';
     return `<tr><td>${fmt(e.datum)}</td><td>${esc(e.titel)}</td><td>${f?esc(f.kurzname||f.name):''}</td><td><span class="chip" style="background:${c};color:#fff">${d<0?'überfällig':d===0?'heute':d+' Tage'}</span></td></tr>`}).join('');
   return `<h2>Fristen</h2>${evs.length?`<div class="scroll"><table><tr><th>Datum</th><th>Titel</th><th>Fach</th><th>Countdown</th></tr>${r}</table></div>`:'<p>Keine offenen Fristen.</p>'}`}
 };
+document.head.insertAdjacentHTML('beforeend','<style>.bar{flex:1;height:14px;background:#ddd;border-radius:7px;overflow:hidden}.bar i{display:block;height:100%;background:#217346}.sr{display:flex;align-items:center;gap:8px;margin:6px 0}.sr span:first-child{width:110px}.sr span:last-child{width:90px;text-align:right}.top{display:flex;align-items:center;gap:16px;margin:8px 0}.donut{flex:none;width:112px;height:112px;border-radius:50%;display:grid;place-items:center;background:conic-gradient(#217346 calc(var(--p)*1%),#ddd 0)}.donut b{width:78px;height:78px;border-radius:50%;background:#fff;display:grid;place-items:center;font-size:1.2rem}</style>');
 function render(){
   $('main').innerHTML=P[SEITEN[seite][0]]();
   $('#lab').textContent=name(seite);$('#art').textContent=art()||'Einrichtung';
@@ -93,6 +106,7 @@ document.addEventListener('click',ev=>{const t=ev.target,g=s=>t.closest(s);let x
   if(g('#pv'))return go(seite-1);if(g('#nx'))return go(seite+1);
   if(x=g('[data-t]')){const id=x.dataset.t,e=id.startsWith('E')?db.erledigung.find(y=>'E'+y.id===id):db.ereignis.find(y=>y.id===id);
     if(e){e.status_eingabe=e.status_eingabe==='erledigt'?'offen':'erledigt';save();render()}return}
+  if(x=g('[data-fp]')){cal.fp=x.dataset.fp;render();return}
   if(x=g('[data-cm]')){cal.m=x.dataset.cm;cal.sel='';render();return}
   if(g('#eg')){const n=prompt('Name der Ansicht (z. B. Prüfungsphase)'),a=prompt('Beginn (JJJJ-MM-TT)'),b=prompt('Ende (JJJJ-MM-TT)');
     if(n&&!isNaN(Date.parse(a))&&!isNaN(Date.parse(b))){const l=eig();l.push({n,a,b});localStorage.setItem(EIG,JSON.stringify(l));cal.m='e'+(l.length-1);render()}return}
