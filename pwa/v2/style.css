@@ -30,6 +30,6 @@ details.neu input[name=titel]{flex:1 1 150px}
 .jg{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}.jm b{display:block;color:#217346;margin-bottom:2px}
 #ov{position:fixed;inset:0;z-index:20;background:#fff;overflow:auto;padding:calc(max(env(safe-area-inset-top,0px),30px) + 10px) 14px 30px}
 #ov[hidden]{display:none}
-.tiles{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin:10px 0}
-.tile{min-height:84px;border-radius:16px;background:#e2efda;border:1px solid #a9d08e;font-size:1rem;color:#217346}.tile.a{background:#217346;color:#fff}
+.tiles{display:flex;flex-direction:column;gap:8px;margin:10px 0}
+.tile{width:100%;min-height:52px;text-align:left;padding:8px 14px;border-radius:14px;background:#e2efda;border:1px solid #a9d08e;font-size:1rem;color:#217346}.tile.a{background:#217346;color:#fff}
 .ch{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}.ch button.a{background:#217346;color:#fff;border-color:#217346}
