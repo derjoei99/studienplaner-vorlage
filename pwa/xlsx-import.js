@@ -92,15 +92,20 @@ export function mapWorkbook(sheets,listen){
     out.hinweise.push(`Erledigungen in Blatt ${sn}: ${n}`);
   }
   let skip=0;
+  const hatTL=Object.keys(sheets).some(n=>/^terminliste$/i.test(n.trim()));
+  const abgeleitet=/archiv|heute|zeitraum|tagesplan|frist|sicherung|ganzjahr|wochenaufwand|proposal|arbeitsplan/i;
+  const gesehen=new Set();
   for(const[sn,rows]of Object.entries(sheets)){
     const h=findHeader(rows,['datum','titel']);if(!h)continue;
-    if(/archiv/i.test(sn)){out.hinweise.push(`Blatt ${sn} nicht importiert`);continue}
+    if(abgeleitet.test(sn)){out.hinweise.push(`Blatt ${sn} nicht importiert`);continue}
+    if(hatTL&&!/^terminliste$/i.test(sn.trim()))continue;
     const hasOv=col(h.h,'override')>=0;let n=0;
     for(const r of rows.slice(h.i+1)){
       const datum=toIso(cell(r,h.h,'datum'));if(!datum)continue;
       const titel=String(cell(r,h.h,'titel')).trim();if(!titel)continue;
       const von=toTime(cell(r,h.h,'von')),bis=toTime(cell(r,h.h,'bis')),art=String(cell(r,h.h,'art')).trim();
       if(derived.has([datum,von,bis,art].join('|'))){skip++;continue}
+      const k=[datum,von,titel].join('|');if(gesehen.has(k))continue;gesehen.add(k);
       if(art&&listen&&!listen.art.includes(art))out.hinweise.push(`Unbekannte Art \"${art}\" am ${datum}`);
       out.ereignis.push({id:'X'+datum+'-'+(++n),datum,von,bis,fach_id:fachId(titel),titel,art,
         status_eingabe:mapStatus(cell(r,h.h,hasOv?'override':'status')),verschoben_auf:toIso(cell(r,h.h,'verschoben_auf')),quelle:'manuell',notiz:'',serie_id:'',ext_uid:''});
