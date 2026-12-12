@@ -3,6 +3,6 @@
   "appName": "Studienplaner",
   "webDir": "www",
   "server": {
-    "url": "https://derjoei99.github.io/studienplaner-vorlage/pwa/"
+    "url": "https://derjoei99.github.io/studienplaner-vorlage/pwa/v2/"
   }
 }
