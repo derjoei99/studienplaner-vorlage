@@ -1,5 +1,8 @@
 {
   "appId": "at.studienplaner.app",
   "appName": "Studienplaner",
-  "webDir": "www"
+  "webDir": "www",
+  "server": {
+    "url": "https://derjoei99.github.io/studienplaner-vorlage/pwa/"
+  }
 }
