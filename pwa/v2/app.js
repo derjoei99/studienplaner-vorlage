@@ -2,7 +2,7 @@ import*as C from '../core.js';
 import*as X from '../xlsx-import.js';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').split('&').join('&amp;').split('<').join('&lt;').split('>').join('&gt;').split('"').join('&quot;');
-const KEY='planer-db',ART='sp2-art',EIG='sp2-eigene',PW='planer-cloud',WORKER='https://studienplaner-daten.josef-iebed.workers.dev';
+const KEY='planer-db',ART='sp2-art',EIG='sp2-eigene',PW='planer-cloud',CU='sp2-cloud-url';
 const ARTEN=['Bachelor','Master','Diplom','Doktorat','Projektmanagement'];
 const SEITEN=[['heute','Heute','📅'],['termine','Alle Termine','📋'],['erledigungen','Erledigungen','✅'],['kalender','Kalender','🗓'],['fortschritt','','📈'],['fristen','Fristen','⏰']];
 const FARBE={erledigt:['#548235','#fff'],'in Arbeit':['#FFFF00','#000'],offen:['#C00000','#fff'],überfällig:['#ED7D31','#fff'],abgesagt:['#FF7C80','#7F0000'],verschoben:['#9DC3E6','#1F3864']};
@@ -90,14 +90,17 @@ function render(){
 }
 function go(i){seite=(i+SEITEN.length)%SEITEN.length;render();scrollTo(0,0)}
 function menu(hinweis){const ov=$('#ov');ov.hidden=false;
-  ov.innerHTML=`<button id="mx">Schließen</button>${hinweis?`<p><b>${esc(hinweis)}</b></p>`:''}<div class="tiles">${SEITEN.map((s,i)=>`<button class="tile${i===seite?' a':''}" data-g="${i}">${s[2]}<br>${esc(name(i))}</button>`).join('')}</div><h2>Profile</h2><div class="ch">${profile().map(p=>`<button data-pf="${esc(p.id)}" class="${p.id===prof().id?'a':''}">${esc(p.name)}</button>`).join('')}</div><form id="pf"><input name="name" placeholder="Neues Profil, z. B. Master 2" required><select name="art">${ARTEN.map(a=>`<option>${a}</option>`).join('')}</select><button>Profil anlegen</button></form><button id="pr">Umbenennen</button> ${profile().length>1?'<button id="pd">Profil löschen</button>':''}<h2>Art dieses Profils</h2><div class="ch">${ARTEN.map(a=>`<button data-a="${a}" class="${a===art()?'a':''}">${a}</button>`).join('')}</div><h2>Daten</h2><input id="pw" type="password" placeholder="Passwort" autocomplete="off" value="${esc((JSON.parse(localStorage.getItem(PW)||'{}')).pw||'')}"> <button id="cl">Excel aus der Cloud laden</button><p id="cm"></p><button id="ics">Kalender exportieren (.ics)</button> ${db.meta&&db.meta.beispiel?'':'<button id="rs">Alle Daten zurücksetzen</button>'}`}
-async function cloud(){const m=$('#cm'),p=$('#pw').value.trim();if(!p){m.textContent='Bitte Passwort eingeben.';return}
-  localStorage.setItem(PW,JSON.stringify({pw:p}));m.textContent='Lade ...';
-  try{const r=await fetch(WORKER,{headers:{Authorization:'Bearer '+p},cache:'no-store'});
+  ov.innerHTML=`<button id="mx">Schließen</button>${hinweis?`<p><b>${esc(hinweis)}</b></p>`:''}<div class="tiles">${SEITEN.map((s,i)=>`<button class="tile${i===seite?' a':''}" data-g="${i}">${s[2]}<br>${esc(name(i))}</button>`).join('')}</div><h2>Profile</h2><div class="ch">${profile().map(p=>`<button data-pf="${esc(p.id)}" class="${p.id===prof().id?'a':''}">${esc(p.name)}</button>`).join('')}</div><form id="pf"><input name="name" placeholder="Neues Profil, z. B. Master 2" required><select name="art">${ARTEN.map(a=>`<option>${a}</option>`).join('')}</select><button>Profil anlegen</button></form><button id="pr">Umbenennen</button> ${profile().length>1?'<button id="pd">Profil löschen</button>':''}<h2>Art dieses Profils</h2><div class="ch">${ARTEN.map(a=>`<button data-a="${a}" class="${a===art()?'a':''}">${a}</button>`).join('')}</div><h2>Daten</h2><p>Excel-Datei von deinem Gerät:</p><input id="xf" type="file" accept=".xlsx"><p>Oder aus deiner eigenen Cloud (optional):</p><input id="cu" type="url" placeholder="Cloud-Adresse (https://...)" value="${esc(localStorage.getItem(CU)||'')}"><input id="pw" type="password" placeholder="Passwort" autocomplete="off" value="${esc((JSON.parse(localStorage.getItem(PW)||'{}')).pw||'')}"> <button id="cl">Excel aus der Cloud laden</button><p id="cm"></p><button id="ics">Kalender exportieren (.ics)</button> ${db.meta&&db.meta.beispiel?'':'<button id="rs">Alle Daten zurücksetzen</button>'}`}
+async function importiere(f){const imp=X.mapWorkbook(await X.readXlsx(f),db.einstellung.listen);X.ersetzeBeispiel(db,imp);save();
+  $('#cm').textContent=`Geladen: ${imp.fach.length} Fächer, ${imp.ereignis.length} Termine, ${imp.erledigung.length} Erledigungen.`;render()}
+async function cloud(){const m=$('#cm'),u=$('#cu').value.trim(),p=$('#pw').value.trim();
+  if(!u.startsWith('https://')){m.textContent='Bitte eine Cloud-Adresse mit https:// eingeben.';return}
+  if(!p){m.textContent='Bitte Passwort eingeben.';return}
+  localStorage.setItem(CU,u);localStorage.setItem(PW,JSON.stringify({pw:p}));m.textContent='Lade ...';
+  try{const r=await fetch(u,{headers:{Authorization:'Bearer '+p},cache:'no-store'});
     if(r.status===401)throw new Error('Passwort falsch');if(!r.ok)throw new Error('HTTP '+r.status);
     const b=await r.blob(),h=new Uint8Array(await b.slice(0,2).arrayBuffer());if(h[0]!==0x50||h[1]!==0x4B)throw new Error('keine Excel-Datei erhalten');
-    const imp=X.mapWorkbook(await X.readXlsx(new File([b],'p.xlsx')),db.einstellung.listen);X.ersetzeBeispiel(db,imp);save();
-    m.textContent=`Geladen: ${imp.fach.length} Fächer, ${imp.ereignis.length} Termine, ${imp.erledigung.length} Erledigungen.`;render()}
+    await importiere(new File([b],'p.xlsx'))}
   catch(e){m.textContent='Abruf nicht möglich: '+e.message}}
 function ics(){const BS=String.fromCharCode(92),NL=String.fromCharCode(10),CR=String.fromCharCode(13),ex=s=>String(s||'').split(BS).join(BS+BS).split(';').join(BS+';').split(',').join(BS+',').split(NL).join(BS+'n'),dk=d=>d.split('-').join(''),now=new Date().toISOString().slice(0,19).split('-').join('').split(':').join('')+'Z';
   const L=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Studienplaner//DE','X-WR-CALNAME:Studienplaner'];
@@ -128,6 +131,7 @@ document.addEventListener('click',ev=>{const t=ev.target,g=s=>t.closest(s);let x
   if(x=g('[data-jm]')){cal.d=new Date(cal.d.getFullYear(),Number(x.dataset.jm),1);cal.m='monat';render();return}
   if((x=g('.kt'))&&x.dataset.d){cal.sel=cal.sel===x.dataset.d?'':x.dataset.d;render()}
 });
+document.addEventListener('change',async ev=>{if(ev.target.id!=='xf'||!ev.target.files[0])return;try{await importiere(ev.target.files[0])}catch(e){$('#cm').textContent='Datei nicht lesbar: '+e.message}});
 document.addEventListener('submit',ev=>{ev.preventDefault();const d=Object.fromEntries(new FormData(ev.target));
   if(ev.target.id==='nf'){db.ereignis.push({id:'T'+Date.now(),datum:d.datum,von:d.von,bis:d.bis,fach_id:d.fach_id||null,titel:d.titel,art:d.art,status_eingabe:'offen',verschoben_auf:'',quelle:'manuell',notiz:'',serie_id:'',ext_uid:''})}
   else if(ev.target.id==='ef'){db.erledigung.push({id:'G'+Date.now(),datum:d.bis,erledigen_bis:d.bis,von:'',bis:'',fach_id:d.fach_id||null,titel:d.titel,status_eingabe:'offen'})}
