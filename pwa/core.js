@@ -3,9 +3,9 @@ export const pad=n=>String(n).padStart(2,'0');
 export const iso=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
 export const parse=(d,t)=>{const[y,m,da]=d.split('-').map(Number);const[h,mi]=(t||'00:00').split(':').map(Number);return new Date(y,m-1,da,h,mi)};
 export const beginn=e=>parse(e.verschoben_auf&&e.status_eingabe==='verschoben'?e.datum:e.datum,e.von||'00:00');
-export const ende=e=>e.bis?parse(e.datum,e.bis):parse(e.datum,'23:59');
+export const ende=e=>e.frist?parse(e.frist,'23:59'):e.bis?parse(e.datum,e.bis):parse(e.datum,'23:59');
 export function events(db){
-  const abgeleitet=(db.erledigung||[]).map(x=>({id:'E'+x.id,datum:x.erledigen_bis,von:x.von||'',bis:x.bis||'',fach_id:x.fach_id,titel:x.titel,art:'Planung',status_eingabe:x.status_eingabe||'offen',verschoben_auf:'',quelle:'Erledigung',notiz:''}));
+  const abgeleitet=(db.erledigung||[]).map(x=>({id:'E'+x.id,datum:x.datum||x.erledigen_bis,von:x.von||'',bis:x.bis||'',fach_id:x.fach_id,titel:x.titel,art:'Planung',status_eingabe:x.status_eingabe||'offen',verschoben_auf:'',quelle:'Erledigung',notiz:'',frist:x.erledigen_bis||''}));
   return [...db.ereignis,...abgeleitet].sort((a,b)=>beginn(a)-beginn(b));
 }
 export function anzeigeStatus(e,jetzt,s){
@@ -25,13 +25,19 @@ export function semesterZeitraum(db,jetzt){
   const s=db.semester.find(x=>x.art==='Semester'&&parse(x.beginn)<=jetzt&&jetzt<=parse(x.ende,'23:59'));
   return s?{a:parse(s.beginn),b:parse(s.ende,'23:59')}:null;
 }
-export function tageBis(b,jetzt){return Math.ceil((b-jetzt)/864e5)}
+export function tageBis(b,jetzt){const t=x=>Date.UTC(x.getFullYear(),x.getMonth(),x.getDate());return Math.round((t(b)-t(jetzt))/864e5)}
 export function zaehler(evs,jetzt,s){
   const z={art:{},status:{}};
   for(const e of evs){z.art[e.art]=(z.art[e.art]||0)+1;const st=anzeigeStatus(e,jetzt,s);z.status[st]=(z.status[st]||0)+1}
   return z;
 }
-export const naechster=(evs,jetzt,art)=>evs.filter(e=>e.status_eingabe==='offen'&&beginn(e)>jetzt&&(!art||e.art===art)).sort((a,b)=>beginn(a)-beginn(b))[0]||null;
+const startFuerNaechster=e=>e.von?beginn(e):parse(e.datum,'23:59');
+export const naechster=(evs,jetzt,art)=>evs.filter(e=>e.status_eingabe==='offen'&&startFuerNaechster(e)>jetzt&&(!art||e.art===art)).sort((a,b)=>startFuerNaechster(a)-startFuerNaechster(b))[0]||null;
+export function kennzahlen(evs,jetzt,s){
+  const z=zaehler(evs,jetzt,s);const abg=z.status['abgesagt']||0,ver=z.status['verschoben']||0;
+  const gesamt=evs.length,erl=z.status['erledigt']||0;
+  return{gesamt,erledigt:erl,fortschritt:gesamt?erl/gesamt:0,status:z.status,art:z.art};
+}
 export function wochenstunden(evs){
   const w={};
   for(const e of evs){if(!e.von||!e.bis||['abgesagt','verschoben'].includes(e.status_eingabe))continue;
@@ -44,8 +50,9 @@ export function fortschritt(db,evs,jetzt,s){
     const mine=evs.filter(e=>e.fach_id===f.id);
     const alle=mine.length>0&&mine.every(e=>['erledigt','abgesagt'].includes(e.status_eingabe));
     const letzte=mine.reduce((m,e)=>Math.max(m,ende(e).getTime()),0);
-    const erledigt=alle&&jetzt.getTime()>letzte+s.wochen_bis_fach_erledigt*7*864e5;
     const n=db.note.filter(x=>x.fach_id===f.id).sort((a,b)=>b.versuch-a.versuch)[0];
+    const bestanden=n&&n.note!==''&&n.note!=='5';
+    const erledigt=bestanden||(alle&&jetzt.getTime()>letzte+s.wochen_bis_fach_erledigt*7*864e5);
     return{fach:f,erledigt,note:n?n.note:'',offen:mine.filter(e=>e.status_eingabe==='offen').length};
   });
 }

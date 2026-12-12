@@ -2,7 +2,7 @@
 import*as X from './xlsx-import.js';
 const ok=(n,a,b)=>console.log(JSON.stringify(a)===JSON.stringify(b)?'OK  ':'FAIL',n,JSON.stringify(a),JSON.stringify(b));
 const sheets={Namen:[['Hinweis'],['Name','Kurzname'],['Methoden der Sozialforschung','Meth'],['Statistik','Stat']],
- Studienfortschritt:[['LV','ECTS','LV-Typ'],['Methoden der Sozialforschung','5,0','VU'],['Statistik',4,'ILV']],
+ Studienfortschritt:[['LV','Sem.','ECTS','LV-Typ'],['Methoden der Sozialforschung',1,'5,0','VU'],['Statistik',1,4,'ILV']],
  Terminliste:[['Datum','Von','Bis','Termin','Art','Status','Verschoben auf'],
   [46368,0.375,0.520833,'Methoden der Sozialforschung','Vor Ort','erledigt',''],
   ['19.12.2026','9:00','12:30','Statistik','Online','in Arbeit',''],

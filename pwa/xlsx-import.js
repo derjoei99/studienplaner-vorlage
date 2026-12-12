@@ -2,14 +2,16 @@
 const norm=s=>String(s??'').toLowerCase().replace(/[^a-z0-9äöüß]/g,'');
 const A={
   datum:['datum','tag'],von:['von','beginn','start','uhrzeitvon'],bis:['bis','ende','uhrzeitbis'],
-  titel:['termin','titel','bezeichnung'],art:['art','terminart'],status:['status','statusoverride','override','statuseingabe'],
-  verschoben_auf:['verschobenauf'],notiz:['notiz','anmerkung','bemerkung'],
-  name:['name','vollername','fach','lehrveranstaltung','lv','bezeichnung'],kurzname:['kurzname','kurzform','kurz'],
-  ects:['ects','punkte'],typ:['lvtyp','typ'],semester:['semester','sem'],modul:['modul']
+  titel:['termin','titel','bezeichnung'],art:['art','terminart'],status:['status','statuseingabe'],
+  override:['override','statusoverride'],verschoben_auf:['verschobenauf'],notiz:['notiz','anmerkung','bemerkung'],
+  name:['vollername','name','fach','lehrveranstaltung','lv'],kurzname:['kurzform','kurzname','kurz'],
+  ects:['ects','punkte'],typ:['lvtyp','typ'],semester:['sem','semester'],modul:['modul'],modus:['prüfungsmodus','pruefungsmodus'],
+  note:['note'],versuch:['versuch'],erledigen_bis:['erledigenbis'],bereich:['bereich'],kategorie:['kategorie'],
+  fuer:['aufgabefür','aufgabefuer'],aus:['austerminliste'],genau:['genaueaufgabe']
 };
 const col=(hdr,key)=>hdr.findIndex(h=>A[key].includes(norm(h)));
 function findHeader(rows,need){
-  for(let i=0;i<Math.min(rows.length,20);i++){
+  for(let i=0;i<Math.min(rows.length,150);i++){
     const h=(rows[i]||[]).map(x=>x??'');
     if(need.every(k=>col(h,k)>=0))return{i,h};
   }
@@ -28,67 +30,99 @@ export function toTime(v){
   if(typeof v==='number'){const t=Math.round((v%1)*1440);return `${String(Math.floor(t/60)).padStart(2,'0')}:${String(t%60).padStart(2,'0')}`}
   const m=String(v).match(/(\d{1,2})[:.](\d{2})/);return m?`${m[1].padStart(2,'0')}:${m[2]}`:'';
 }
-const STATUS=['erledigt','abgesagt','verschoben'];
+const mapStatus=s=>{const t=String(s??'').trim().toLowerCase();return t==='besucht'?'erledigt':['erledigt','abgesagt','verschoben'].includes(t)?t:'offen'};
 const FARBEN=['#2F5597','#7030A0','#BF8F00','#2E75B6','#833C0B','#375623','#7B7B7B','#C55A11'];
+const cell=(r,h,k)=>{const i=col(h,k);return i>=0?r[i]:''};
 export function mapWorkbook(sheets,listen){
-  const out={fach:[],ereignis:[],hinweise:[]};
-  const namen=new Map();
+  const out={semester:[],fach:[],ereignis:[],erledigung:[],note:[],einstellung:{},hinweise:[]};
+  const kurz=new Map();
   for(const[sn,rows]of Object.entries(sheets)){
-    const h=findHeader(rows,['name','kurzname']);
-    if(!h)continue;
+    const h=findHeader(rows,['name','kurzname']);if(!h)continue;
+    for(const r of rows.slice(h.i+1)){const n=String(cell(r,h.h,'name')).trim();if(n)kurz.set(n,String(cell(r,h.h,'kurzname')).trim())}
+    out.hinweise.push(`Namen-Tabelle in Blatt ${sn}: ${kurz.size}`);
+  }
+  for(const[sn,rows]of Object.entries(sheets)){
+    const h=findHeader(rows,['semester','von','bis']);
+    if(!h||findHeader(rows,['ects']))continue;
     for(const r of rows.slice(h.i+1)){
-      const n=String(r[col(h.h,'name')]??'').trim(),k=String(r[col(h.h,'kurzname')]??'').trim();
-      if(n)namen.set(n,k);
+      const n=String(cell(r,h.h,'semester')).trim(),a=toIso(cell(r,h.h,'von')),b=toIso(cell(r,h.h,'bis'));
+      if(n&&a&&b)out.semester.push({id:'S'+(out.semester.length+1),name:n,beginn:a,ende:b,art:'Semester'});
     }
-    out.hinweise.push(`Namen aus Blatt ${sn}: ${namen.size}`);
+    if(out.semester.length){out.hinweise.push(`Semester in Blatt ${sn}: ${out.semester.length}`);break}
+    }
+  for(const rows of Object.values(sheets)){
+    for(const r of rows){
+      const l=norm(r[0]);
+      if(l.includes('inarbeitab')&&l.includes('tagen'))out.einstellung.vorlauf_in_arbeit_tage=Number(r[1]);
+      if(l.startsWith('facherledigt')&&l.includes('wochen'))out.einstellung.wochen_bis_fach_erledigt=Number(r[1]);
+    }
   }
-  const ects=new Map();
+  const semId=n=>{const s=out.semester.find(x=>x.name.startsWith(String(n)+'.'));return s?s.id:''};
+  const fachByName=new Map();
+  const addFach=(n,x={})=>{
+    if(!n||fachByName.has(n))return;
+    const i=out.fach.length+1;
+    const f={id:'X'+i,name:n,kurzname:kurz.get(n)||'',semester_id:x.sem?semId(x.sem):'',modul:x.modul||'',ects:x.ects??0,typ:x.typ||'',pruefungsmodus:x.modus||'',farbe:FARBEN[(i-1)%FARBEN.length],reihenfolge:i};
+    fachByName.set(n,f);out.fach.push(f);
+    if(x.note!==''&&x.note!=null)out.note.push({id:'N'+i,fach_id:f.id,note:String(x.note),versuch:Number(x.versuch)||1});
+  };
   for(const[sn,rows]of Object.entries(sheets)){
-    const h=findHeader(rows,['ects']);
-    const hn=h&&col(h.h,'name')>=0?col(h.h,'name'):-1;
-    if(!h||hn<0)continue;
+    const h=findHeader(rows,['name','ects']);if(!h)continue;
     for(const r of rows.slice(h.i+1)){
-      const n=String(r[hn]??'').trim();const e=Number(String(r[col(h.h,'ects')]).replace(',','.'));
-      if(n&&!Number.isNaN(e)){
-        ects.set(n,{ects:e,typ:String(r[col(h.h,'typ')]??''),modul:String(r[col(h.h,'modul')]??''),semester:String(r[col(h.h,'semester')]??'')});
-        if(!namen.has(n))namen.set(n,'');
-      }
+      const n=String(cell(r,h.h,'name')).trim();const e=Number(String(cell(r,h.h,'ects')).replace(',','.'));
+      if(n&&typeof cell(r,h.h,'semester')==='number'&&cell(r,h.h,'ects')!==''&&!Number.isNaN(e))addFach(n,{ects:e,typ:cell(r,h.h,'typ'),modul:cell(r,h.h,'modul'),sem:cell(r,h.h,'semester'),modus:cell(r,h.h,'modus'),note:cell(r,h.h,'note'),versuch:cell(r,h.h,'versuch')});
     }
-    out.hinweise.push(`ECTS aus Blatt ${sn}`);
+    out.hinweise.push(`Fächer mit ECTS in Blatt ${sn}`);
   }
-  let i=0;
-  for(const[n,k]of namen){
-    const x=ects.get(n)||{};
-    out.fach.push({id:'X'+(++i),name:n,kurzname:k,semester_id:'',modul:x.modul||'',ects:x.ects??0,typ:x.typ||'',pruefungsmodus:'',farbe:FARBEN[(i-1)%FARBEN.length],reihenfolge:i});
-  }
-  const fachId=t=>{const s=String(t).trim();const f=out.fach.find(f=>f.name===s)||out.fach.find(f=>s.startsWith(f.name)||(f.kurzname&&s.startsWith(f.kurzname+' ')));return f?f.id:null};
+  for(const n of kurz.keys())addFach(n);
+  const byLen=[...out.fach].sort((a,b)=>b.name.length-a.name.length);
+  const fachId=t=>{const s=String(t).trim();const f=byLen.find(f=>s===f.name||s.startsWith(f.name))||byLen.find(f=>f.kurzname&&(s===f.kurzname||s.startsWith(f.kurzname)));return f?f.id:null};
+  const derived=new Set();
   for(const[sn,rows]of Object.entries(sheets)){
-    const h=findHeader(rows,['datum','titel']);
-    if(!h)continue;
+    const h=findHeader(rows,['datum','erledigen_bis','bereich']);if(!h)continue;
     let n=0;
     for(const r of rows.slice(h.i+1)){
-      const datum=toIso(r[col(h.h,'datum')]);
-      if(!datum)continue;
-      const titel=String(r[col(h.h,'titel')]??'').trim();
-      const ai=col(h.h,'art'),si=col(h.h,'status'),vi=col(h.h,'verschoben_auf'),ni=col(h.h,'notiz');
-      let art=ai>=0?String(r[ai]??'').trim():'';
-      if(art&&listen&&!listen.art.includes(art)){out.hinweise.push(`Unbekannte Art "${art}" am ${datum}`)}
-      const st=si>=0?String(r[si]??'').trim().toLowerCase():'';
-      out.ereignis.push({id:'X'+datum+'-'+(++n),datum,von:toTime(r[col(h.h,'von')]),bis:toTime(r[col(h.h,'bis')]),fach_id:fachId(titel),titel,art,
-        status_eingabe:STATUS.includes(st)?st:'offen',verschoben_auf:vi>=0?toIso(r[vi]):'',quelle:'manuell',notiz:ni>=0?String(r[ni]??''):'',serie_id:'',ext_uid:''});
+      const datum=toIso(cell(r,h.h,'datum'));if(!datum)continue;
+      const von=toTime(cell(r,h.h,'von')),bis=toTime(cell(r,h.h,'bis')),bereich=String(cell(r,h.h,'bereich')).trim();
+      derived.add([datum,von,bis,bereich].join('|'));
+      const aus=String(cell(r,h.h,'aus')).trim(),genau=String(cell(r,h.h,'genau')).trim();
+      out.erledigung.push({id:'X'+(++n),titel:[aus,genau].filter(Boolean).join(' – '),datum,erledigen_bis:toIso(cell(r,h.h,'erledigen_bis')),bereich,kategorie:String(cell(r,h.h,'kategorie')).trim(),
+        fach_id:fachId(cell(r,h.h,'fuer')||aus),von,bis,status_eingabe:mapStatus(cell(r,h.h,h.h.some(x=>A.override.includes(norm(x)))?'override':'status'))});
     }
-    out.hinweise.push(`Termine aus Blatt ${sn}: ${n}`);
+    out.hinweise.push(`Erledigungen in Blatt ${sn}: ${n}`);
   }
+  let skip=0;
+  for(const[sn,rows]of Object.entries(sheets)){
+    const h=findHeader(rows,['datum','titel']);if(!h)continue;
+    if(/archiv/i.test(sn)){out.hinweise.push(`Blatt ${sn} nicht importiert`);continue}
+    const hasOv=col(h.h,'override')>=0;let n=0;
+    for(const r of rows.slice(h.i+1)){
+      const datum=toIso(cell(r,h.h,'datum'));if(!datum)continue;
+      const titel=String(cell(r,h.h,'titel')).trim();if(!titel)continue;
+      const von=toTime(cell(r,h.h,'von')),bis=toTime(cell(r,h.h,'bis')),art=String(cell(r,h.h,'art')).trim();
+      if(derived.has([datum,von,bis,art].join('|'))){skip++;continue}
+      if(art&&listen&&!listen.art.includes(art))out.hinweise.push(`Unbekannte Art \"${art}\" am ${datum}`);
+      out.ereignis.push({id:'X'+datum+'-'+(++n),datum,von,bis,fach_id:fachId(titel),titel,art,
+        status_eingabe:mapStatus(cell(r,h.h,hasOv?'override':'status')),verschoben_auf:toIso(cell(r,h.h,'verschoben_auf')),quelle:'manuell',notiz:'',serie_id:'',ext_uid:''});
+    }
+    out.hinweise.push(`Termine in Blatt ${sn}: ${n}`);
+  }
+  if(skip)out.hinweise.push(`${skip} aus Erledigungen abgeleitete Zeilen in der Terminliste übersprungen`);
   return out;
 }
 export function mergeImport(db,imp){
-  const res={neu:{fach:[],ereignis:[]},vorhanden:0,konflikte:[]};
+  const res={neu:{fach:[],ereignis:[],erledigung:[],note:[],semester:[]},vorhanden:0,konflikte:[]};
+  const sid={};
+  for(const s of imp.semester||[]){
+    const ex=db.semester.find(x=>x.name===s.name);
+    if(ex)sid[s.id]=ex.id;else{const ns={...s,id:'S'+Date.now()+s.id};sid[s.id]=ns.id;res.neu.semester.push(ns)}
+  }
   const idMap={};
   for(const f of imp.fach){
     const ex=db.fach.find(x=>x.name===f.name);
     if(ex){idMap[f.id]=ex.id;res.vorhanden++;
       if(f.kurzname&&ex.kurzname&&f.kurzname!==ex.kurzname)res.konflikte.push(`Kurzname ${ex.name}: ${ex.kurzname} / ${f.kurzname}`)}
-    else{const nf={...f,id:'F'+Date.now()+f.id};idMap[f.id]=nf.id;res.neu.fach.push(nf)}
+    else{const nf={...f,id:'F'+Date.now()+f.id,semester_id:sid[f.semester_id]||f.semester_id};idMap[f.id]=nf.id;res.neu.fach.push(nf)}
   }
   const key=e=>[e.datum,e.von,e.titel].join('|');
   const have=new Set(db.ereignis.map(key));
@@ -96,9 +130,26 @@ export function mergeImport(db,imp){
     if(have.has(key(e))){res.vorhanden++;continue}
     res.neu.ereignis.push({...e,id:'XI'+Date.now()+e.id,fach_id:e.fach_id?idMap[e.fach_id]:null});
   }
+  const haveE=new Set((db.erledigung||[]).map(e=>[e.datum||e.erledigen_bis,e.von,e.titel].join('|')));
+  for(const e of imp.erledigung||[]){
+    if(haveE.has([e.datum,e.von,e.titel].join('|'))){res.vorhanden++;continue}
+    res.neu.erledigung.push({...e,id:'XE'+Date.now()+e.id,fach_id:e.fach_id?idMap[e.fach_id]:null});
+  }
+  for(const n of imp.note||[]){
+    const fid=idMap[n.fach_id];
+    if(fid&&!(db.note||[]).some(x=>x.fach_id===fid&&x.versuch===n.versuch))res.neu.note.push({...n,id:'XN'+Date.now()+n.id,fach_id:fid});
+  }
   return res;
 }
-export function applyMerge(db,res){db.fach.push(...res.neu.fach);db.ereignis.push(...res.neu.ereignis)}
+export function applyMerge(db,res){
+  db.semester.push(...res.neu.semester);db.fach.push(...res.neu.fach);db.ereignis.push(...res.neu.ereignis);
+  db.erledigung=(db.erledigung||[]).concat(res.neu.erledigung);db.note=(db.note||[]).concat(res.neu.note);
+}
+export function ersetzeBeispiel(db,imp){
+  if(imp.semester.length)db.semester=imp.semester;
+  db.fach=imp.fach;db.ereignis=imp.ereignis;db.erledigung=imp.erledigung;db.note=imp.note;
+  Object.assign(db.einstellung,imp.einstellung);db.meta={beispiel:false};
+}
 export async function readXlsx(file){
   const XLSX=await import('https://cdn.jsdelivr.net/npm/xlsx@0.18.5/xlsx.mjs');
   const wb=XLSX.read(await file.arrayBuffer(),{type:'array'});

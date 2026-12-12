@@ -36,9 +36,9 @@ termine(){const o=db.einstellung.listen;const opt=a=>a.map(x=>`<option>${x}</opt
 const W={
 zeitraum(){const draw=()=>{const a=$('#zr').value,j=jetzt(),evs=C.events(db);
   const z=a==='semester'?C.semesterZeitraum(db,j):C.zeitraum(a,j);if(!z){$('#zo').innerHTML='<p>Kein laufendes Semester.</p>';return}
-  const sel=evs.filter(e=>C.beginn(e)>=z.a&&C.beginn(e)<=z.b),c=C.zaehler(sel,j,db.einstellung),n=C.naechster(evs,j),ab=C.naechster(evs,j,'Abgabe');
+  const sel=evs.filter(e=>C.beginn(e)>=z.a&&C.beginn(e)<=z.b),c=C.kennzahlen(sel,j,db.einstellung),n=C.naechster(sel,j),ab=C.naechster(sel,j,'Abgabe');
   const li=o=>Object.entries(o).map(([k,v])=>`<li>${k}: ${v}</li>`).join('');
-  $('#zo').innerHTML=`<p>Tage bis Ende: ${C.tageBis(z.b,j)}</p><p>Nächster Termin: ${n?fmt(n.datum)+' '+n.von+' '+n.titel:'keiner'}</p><p>Nächste Abgabe: ${ab?fmt(ab.datum)+' '+ab.titel:'keine'}</p><h3>Nach Art</h3><ul>${li(c.art)}</ul><h3>Nach Status</h3><ul>${li(c.status)}</ul>${tbl(sel,true)}`};
+  $('#zo').innerHTML=`<p>Tage bis Ende: ${C.tageBis(z.b,j)}</p><p>Einträge gesamt: ${c.gesamt}, erledigt: ${c.erledigt}, Fortschritt: ${Math.round(c.fortschritt*100)} Prozent</p><p>Nächster Termin: ${n?fmt(n.datum)+' '+n.von+' '+n.titel:'keiner'}</p><p>Nächste Abgabe: ${ab?fmt(ab.datum)+' '+ab.titel:'keine'}</p><h3>Nach Art</h3><ul>${li(c.art)}</ul><h3>Nach Status</h3><ul>${li(c.status)}</ul>${tbl(sel,true)}`};
   $('#zr').onchange=draw;draw()},
 termine(){
   $('#f').onsubmit=ev=>{ev.preventDefault();const d=Object.fromEntries(new FormData(ev.target));const bis=d.serie_bis;delete d.serie_bis;
@@ -50,8 +50,7 @@ termine(){
   $('#xl').onchange=async e=>{const s=await X.readXlsx(e.target.files[0]);const m=X.mapWorkbook(s,db.einstellung.listen);const r=X.mergeImport(db,m);
     $('#icsout').innerHTML=`<p>${r.neu.fach.length} neue Fächer, ${r.neu.ereignis.length} neue Termine, ${r.vorhanden} bereits vorhanden</p><ul>${m.hinweise.concat(r.konflikte).map(x=>`<li>${x}</li>`).join('')}</ul><button id="okx">Neue übernehmen</button>`;
     $('#okx').onclick=()=>{X.applyMerge(db,r);save();show('termine')};
-    if(db.meta&&db.meta.beispiel){const leer={...db,fach:[],ereignis:[],erledigung:[],note:[],semester:db.semester};const r2=X.mergeImport(leer,m);
-      db.fach=r2.neu.fach;db.ereignis=r2.neu.ereignis;db.erledigung=[];db.meta={beispiel:false};save();show('heute')}};
+    if(db.meta&&db.meta.beispiel){X.ersetzeBeispiel(db,m);save();show('heute')}};
   $('#ics').onchange=async e=>{const r=C.icsAbgleich(db,C.parseICS(await e.target.files[0].text()));
     $('#icsout').innerHTML=`<p>${r.neu.length} neu, ${r.aenderung.length} geändert, ${r.gleich} unverändert</p><button id="ok">Neue übernehmen</button><ul>${r.aenderung.map(a=>`<li>${a.id}: ${a.diff.map(d=>`${d.feld} ${d.alt} zu ${d.neu}`).join(', ')}</li>`).join('')}</ul>`;
     $('#ok').onclick=()=>{r.neu.forEach((n,i)=>db.ereignis.push({...n,id:'I'+Date.now()+i,serie_id:''}));save();show('termine')}}
