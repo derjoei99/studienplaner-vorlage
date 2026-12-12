@@ -1,0 +1,52 @@
+
+import*as C from './core.js';
+const KEY='planer-db';
+let db=JSON.parse(localStorage.getItem(KEY)||'null');
+const $=s=>document.querySelector(s);
+const FARBE={erledigt:['#548235','#fff'],'in Arbeit':['#FFFF00','#000'],offen:['#C00000','#fff'],überfällig:['#ED7D31','#fff'],abgesagt:['#FF7C80','#7F0000'],verschoben:['#9DC3E6','#1F3864']};
+const save=()=>localStorage.setItem(KEY,JSON.stringify(db));
+const fmt=d=>new Intl.DateTimeFormat(undefined,{dateStyle:'medium'}).format(C.parse(d));
+const fach=id=>db.fach.find(f=>f.id===id);
+const chip=st=>{const[b,f]=FARBE[st];const x=st==='abgesagt'?'text-decoration:line-through;':'';return `<span class="chip" style="background:${b};color:${f};${x}">${st}</span>`};
+const jetzt=()=>new Date();
+async function init(){
+  if(!db){db=await (await fetch('data/beispiel.json')).json();save()}
+  document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>show(b.dataset.v));
+  show('heute');
+  if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js');
+}
+function show(v){$('main').innerHTML=V[v]();if(W[v])W[v]()}
+const row=(e,short)=>{const f=fach(e.fach_id);const st=C.anzeigeStatus(e,jetzt(),db.einstellung);
+  const n=f?(short?(f.kurzname||f.name):f.name):'';const fc=st==='erledigt'?'#548235':(f?f.farbe:'inherit');
+  return `<tr class="${st==='abgesagt'?'abg':''}"><td>${fmt(e.datum)}</td><td>${e.von}${e.bis?'-'+e.bis:''}</td><td style="color:${fc}">${n}</td><td>${e.titel}</td><td>${e.art}</td><td>${chip(st)}</td></tr>`};
+const tbl=(evs,short)=>`<div class="scroll"><table><tr><th>Datum</th><th>Zeit</th><th>Fach</th><th>Titel</th><th>Art</th><th>Status</th></tr>${evs.map(e=>row(e,short)).join('')}</table></div>`;
+const V={
+heute(){const evs=C.events(db),t=C.iso(jetzt());const h=evs.filter(e=>e.datum===t);const n=C.naechster(evs,jetzt());
+  return `<h2>Heute</h2>${h.length?tbl(h,true):'<p>Heute stehen keine Termine an.</p>'}<p>Nächster Termin: ${n?fmt(n.datum)+' '+n.von+' '+n.titel:'keiner'}</p>`},
+zeitraum(){return `<h2>Zeitraum</h2><select id="zr"><option value="woche">Woche</option><option value="monat">Monat</option><option value="semester">Semester</option><option value="jahr">Jahr</option></select><div id="zo"></div>`},
+fortschritt(){const fs=C.fortschritt(db,C.events(db),jetzt(),db.einstellung);
+  return `<h2>Studienfortschritt</h2><p>ECTS-Countdown: ${C.ectsCountdown(fs)}</p><div class="scroll"><table><tr><th>Fach</th><th>ECTS</th><th>Status</th><th>Offen</th><th>Note</th></tr>${fs.map(x=>`<tr><td style="color:${x.erledigt?'#548235':x.fach.farbe}">${x.fach.name}</td><td>${x.fach.ects}</td><td>${chip(x.erledigt?'erledigt':'offen')}</td><td>${x.offen}</td><td>${x.note}</td></tr>`).join('')}</table></div>`},
+pruefblatt(){const f=C.pruefblatt(db,C.events(db));
+  return `<h2>Prüfblatt</h2>${f.length?`<table>${f.map(x=>`<tr style="background:#FFFF00;color:#000"><td>${x.id}</td><td>${x.fehler}</td></tr>`).join('')}</table>`:'<p>Keine Fehler gefunden.</p>'}`},
+termine(){const o=db.einstellung.listen;const opt=a=>a.map(x=>`<option>${x}</option>`).join('');
+  return `<h2>Termine</h2><form id="f"><input type="date" name="datum" required><input type="time" name="von"><input type="time" name="bis"><select name="fach_id"><option value="">kein Fach</option>${db.fach.map(f=>`<option value="${f.id}">${f.name}</option>`).join('')}</select><input name="titel" placeholder="Titel"><select name="art">${opt(o.art)}</select><label>Serie jeden Samstag bis <input type="date" name="serie_bis"></label><button>Speichern</button></form>${tbl(C.events(db),false)}<hr><h3>Import und Export</h3><button id="ex">JSON exportieren</button> <input type="file" id="im" accept=".json"> <input type="file" id="ics" accept=".ics"><div id="icsout"></div>`}
+};
+const W={
+zeitraum(){const draw=()=>{const a=$('#zr').value,j=jetzt(),evs=C.events(db);
+  const z=a==='semester'?C.semesterZeitraum(db,j):C.zeitraum(a,j);if(!z){$('#zo').innerHTML='<p>Kein laufendes Semester.</p>';return}
+  const sel=evs.filter(e=>C.beginn(e)>=z.a&&C.beginn(e)<=z.b),c=C.zaehler(sel,j,db.einstellung),n=C.naechster(evs,j),ab=C.naechster(evs,j,'Abgabe');
+  const li=o=>Object.entries(o).map(([k,v])=>`<li>${k}: ${v}</li>`).join('');
+  $('#zo').innerHTML=`<p>Tage bis Ende: ${C.tageBis(z.b,j)}</p><p>Nächster Termin: ${n?fmt(n.datum)+' '+n.von+' '+n.titel:'keiner'}</p><p>Nächste Abgabe: ${ab?fmt(ab.datum)+' '+ab.titel:'keine'}</p><h3>Nach Art</h3><ul>${li(c.art)}</ul><h3>Nach Status</h3><ul>${li(c.status)}</ul>${tbl(sel,true)}`};
+  $('#zr').onchange=draw;draw()},
+termine(){
+  $('#f').onsubmit=ev=>{ev.preventDefault();const d=Object.fromEntries(new FormData(ev.target));const bis=d.serie_bis;delete d.serie_bis;
+    const b={...d,fach_id:d.fach_id||null,status_eingabe:'offen',verschoben_auf:'',quelle:'manuell',notiz:'',id:'T'+Date.now()};
+    if(bis){const sid='SER'+Date.now();db.ereignis.push(...C.serie({...b,serie_id:sid},bis,6))}else db.ereignis.push(b);
+    save();show('termine')};
+  $('#ex').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(db,null,1)],{type:'application/json'}));a.download='planer.json';a.click()};
+  $('#im').onchange=async e=>{db=JSON.parse(await e.target.files[0].text());save();show('termine')};
+  $('#ics').onchange=async e=>{const r=C.icsAbgleich(db,C.parseICS(await e.target.files[0].text()));
+    $('#icsout').innerHTML=`<p>${r.neu.length} neu, ${r.aenderung.length} geändert, ${r.gleich} unverändert</p><button id="ok">Neue übernehmen</button><ul>${r.aenderung.map(a=>`<li>${a.id}: ${a.diff.map(d=>`${d.feld} ${d.alt} zu ${d.neu}`).join(', ')}</li>`).join('')}</ul>`;
+    $('#ok').onclick=()=>{r.neu.forEach((n,i)=>db.ereignis.push({...n,id:'I'+Date.now()+i,serie_id:''}));save();show('termine')}}
+}};
+init();
