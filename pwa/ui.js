@@ -1,7 +1,7 @@
 const css=`
 body{font:14px Calibri,Arial,sans-serif;padding:0 0 calc(52px + env(safe-area-inset-bottom)) 0!important;background:#fff}
-main{max-width:none!important;padding:8px!important}
-h2{font-size:1.1rem;margin:0 0 6px;color:#217346}
+main{max-width:none!important;padding:calc(max(env(safe-area-inset-top,0px),36px) + 12px) 10px 8px!important}
+h2{font-size:1.1rem;margin:0 0 8px;color:#217346}
 .scroll{overflow:auto;max-width:100%}
 main table{border-collapse:collapse;width:auto;min-width:100%}
 main table tr{display:table-row!important;border:0!important;border-radius:0!important;margin:0!important;padding:0!important}
