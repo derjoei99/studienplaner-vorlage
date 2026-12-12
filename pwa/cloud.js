@@ -1,15 +1,18 @@
 const K='planer-cloud';
 const WORKER='https://studienplaner-daten.josef-iebed.workers.dev';
 const cfg=()=>JSON.parse(localStorage.getItem(K)||'{}');
+const importiert=()=>{try{const d=JSON.parse(localStorage.getItem('planer-db')||'null');return !!d&&!(d.meta&&d.meta.beispiel)}catch(e){return false}};
 function einbauen(){
   const xl=document.querySelector('#xl');
   if(!xl||document.querySelector('#cloud'))return;
   const box=document.createElement('div');
   box.id='cloud';
-  box.innerHTML='<h3>Excel aus der Cloud</h3><input id="cpw" type="password" placeholder="Passwort" autocomplete="off"> <button id="cgo" type="button">Excel aus der Cloud laden</button><p id="cmsg"></p>';
+  box.innerHTML='<h3>Excel aus der Cloud</h3><input id="cpw" type="password" placeholder="Passwort" autocomplete="off"> <button id="cgo" type="button">Excel aus der Cloud laden</button><p id="cmsg"></p>'+(importiert()?'<h3>Zurücksetzen</h3><button id="crs" type="button">Alle Daten zurücksetzen</button>':'');
   xl.insertAdjacentElement('afterend',box);
   const pw=box.querySelector('#cpw'),msg=box.querySelector('#cmsg');
   pw.value=cfg().pw||'';
+  const rs=box.querySelector('#crs');
+  if(rs)rs.onclick=()=>{if(confirm('Alle lokalen Daten löschen? Deine Excel-Datei in der Cloud bleibt unberührt.')){localStorage.removeItem('planer-db');localStorage.removeItem('planer-abo');location.reload()}};
   box.querySelector('#cgo').onclick=async()=>{
     const p=pw.value.trim();
     if(!p){msg.textContent='Bitte Passwort eingeben.';return}
