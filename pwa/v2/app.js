@@ -1,0 +1,114 @@
+import*as C from '../core.js';
+import*as X from '../xlsx-import.js';
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').split('&').join('&amp;').split('<').join('&lt;').split('>').join('&gt;').split('"').join('&quot;');
+const KEY='planer-db',ART='sp2-art',EIG='sp2-eigene',PW='planer-cloud',WORKER='https://studienplaner-daten.josef-iebed.workers.dev';
+const ARTEN=['Bachelor','Master','Diplom','Doktorat','Projektmanagement'];
+const SEITEN=[['heute','Heute','📅'],['termine','Alle Termine','📋'],['erledigungen','Erledigungen','✅'],['kalender','Kalender','🗓'],['fortschritt','','📈'],['fristen','Fristen','⏰']];
+const FARBE={erledigt:['#548235','#fff'],'in Arbeit':['#FFFF00','#000'],offen:['#C00000','#fff'],überfällig:['#ED7D31','#fff'],abgesagt:['#FF7C80','#7F0000'],verschoben:['#9DC3E6','#1F3864']};
+const FR=['Abgabe','Prüfung','Mündliche Prüfung','Präsentation'];
+let db=null,seite=0,cal={m:'monat',d:new Date(),sel:''};
+const save=()=>localStorage.setItem(KEY,JSON.stringify(db));
+const art=()=>localStorage.getItem(ART)||'';
+const eig=()=>JSON.parse(localStorage.getItem(EIG)||'[]');
+const jetzt=()=>new Date();
+const fmt=d=>d?new Intl.DateTimeFormat('de-AT',{day:'2-digit',month:'2-digit',year:'numeric'}).format(C.parse(d)):'';
+const fach=id=>db.fach.find(f=>f.id===id);
+const name=i=>SEITEN[i][1]||(art()==='Projektmanagement'?'Projektfortschritt':'Studienfortschritt');
+const chip=st=>{if(!FARBE[st])return esc(st);const[b,f]=FARBE[st];return `<span class="chip" style="background:${b};color:${f}">${esc(st)}</span>`};
+const stat=e=>C.anzeigeStatus(e,jetzt(),db.einstellung);
+function row(e){const f=fach(e.fach_id),st=stat(e);
+  return `<tr class="${st==='abgesagt'?'abg':''}"><td><input type="checkbox" data-t="${esc(e.id)}" ${e.status_eingabe==='erledigt'?'checked':''}></td><td>${fmt(e.datum)}</td><td>${esc(e.von)}${e.bis?'-'+esc(e.bis):''}</td><td style="color:${f?f.farbe:'inherit'}">${f?esc(f.kurzname||f.name):''}</td><td>${esc(e.titel)}</td><td>${esc(e.art)}</td><td>${chip(st)}</td></tr>`}
+const tbl=evs=>evs.length?`<div class="scroll"><table><tr><th></th><th>Datum</th><th>Zeit</th><th>Fach</th><th>Titel</th><th>Art</th><th>Status</th></tr>${evs.map(row).join('')}</table></div>`:'<p>Keine Einträge.</p>';
+const opt=a=>a.map(x=>`<option>${esc(x)}</option>`).join('');
+const fachOpt=()=>`<option value="">kein Fach</option>${db.fach.map(f=>`<option value="${esc(f.id)}">${esc(f.name)}</option>`).join('')}`;
+const arten=()=>(db.einstellung.listen&&db.einstellung.listen.art)||['Vor Ort','Online','Abgabe','Prüfung','Präsentation'];
+const neuForm=()=>`<details class="neu"><summary>Neuer Eintrag</summary><form id="nf"><input type="date" name="datum" required><input type="time" name="von"><input type="time" name="bis"><select name="fach_id">${fachOpt()}</select><input name="titel" placeholder="Titel" required><select name="art">${opt(arten())}</select><button>Speichern</button></form></details>`;
+const addT=d=>{const x=new Date(d);return x};
+function zeitr(){const m=cal.m,d=cal.d,y=d.getFullYear(),mo=d.getMonth();
+  if(m==='tag')return{a:C.iso(d),b:C.iso(d),t:fmt(C.iso(d))};
+  if(m==='woche'){const wd=(d.getDay()+6)%7,a=new Date(y,mo,d.getDate()-wd),b=new Date(y,mo,d.getDate()-wd+6);return{a:C.iso(a),b:C.iso(b),t:fmt(C.iso(a))+' bis '+fmt(C.iso(b))}}
+  if(m==='monat')return{a:C.iso(new Date(y,mo,1)),b:C.iso(new Date(y,mo+1,0)),t:new Intl.DateTimeFormat('de-AT',{month:'long',year:'numeric'}).format(d)};
+  if(m==='semester'){const z=C.semesterZeitraum(db,d);return z?{a:C.iso(z.a),b:C.iso(z.b),t:'Semester '+fmt(C.iso(z.a))+' bis '+fmt(C.iso(z.b))}:{a:'',b:'',t:'Kein Semester in diesem Zeitraum'}}
+  if(m==='jahr')return{a:y+'-01-01',b:y+'-12-31',t:String(y)};
+  const e=eig()[Number(m.slice(1))];return e?{a:e.a,b:e.b,t:e.n+': '+fmt(e.a)+' bis '+fmt(e.b)}:{a:'',b:'',t:''};
+}
+function grid(y,mo,mini,evs){const n=new Date(y,mo+1,0).getDate(),off=(new Date(y,mo,1).getDay()+6)%7,t=C.iso(jetzt());
+  let h=['Mo','Di','Mi','Do','Fr','Sa','So'].map(x=>`<div>${x}</div>`).join('')+'<div></div>'.repeat(off);
+  for(let i=1;i<=n;i++){const k=C.iso(new Date(y,mo,i));h+=`<div class="kt${k===t?' h':''}${k===cal.sel&&!mini?' s':''}" data-d="${k}">${i}${evs.some(e=>e.datum===k)?'<i></i>':''}</div>`}
+  return `<div class="mg${mini?' mini':''}">${h}</div>`}
+const P={
+heute(){const t=C.iso(jetzt()),evs=C.events(db),lim=C.iso(new Date(jetzt().getFullYear(),jetzt().getMonth(),jetzt().getDate()+7));
+  const tag=evs.filter(e=>e.datum===t),auf=evs.filter(e=>e.art==='Planung'&&e.status_eingabe!=='erledigt'&&(e.frist||e.datum)<=lim),n=C.naechster(evs,jetzt());
+  return `<h2>${new Intl.DateTimeFormat('de-AT',{dateStyle:'full'}).format(jetzt())}</h2><h2>Termine heute</h2>${tbl(tag)}<h2>Aufgaben (bis 7 Tage)</h2>${tbl(auf)}<p>Nächster Termin: ${n?fmt(n.datum)+' '+esc(n.von)+' '+esc(n.titel):'keiner'}</p>`},
+termine(){return `<h2>Alle Termine</h2>${neuForm()}${tbl(C.events(db).filter(e=>e.art!=='Planung'))}`},
+erledigungen(){return `<h2>Erledigungen</h2><details class="neu" open><summary>Neue Aufgabe</summary><form id="ef"><input name="titel" placeholder="Aufgabe" required><input type="date" name="bis" required><select name="fach_id">${fachOpt()}</select><button>Speichern</button></form></details>${tbl(C.events(db).filter(e=>e.art==='Planung'))}`},
+kalender(){const z=zeitr(),m=cal.m,d=cal.d,evs=C.events(db),E=eig();
+  const mod=[['tag','Tag'],['woche','Woche'],['monat','Monat'],['semester','Semester'],['jahr','Jahr'],...E.map((x,i)=>['e'+i,x.n])];
+  const seg=`<div class="seg">${mod.map(([k,t])=>`<button data-cm="${k}" class="${k===m?'a':''}">${esc(t)}</button>`).join('')}<button id="eg">+ Eigene</button></div>`;
+  const nav=m[0]==='e'?`<div class="cn"><b>${esc(z.t)}</b></div>`:`<div class="cn"><button id="cp">&lt;</button><b>${esc(z.t)}</b><button id="cn">&gt;</button></div>`;
+  const sel=z.a?evs.filter(e=>e.datum>=z.a&&e.datum<=z.b):[];
+  let body;
+  if(m==='monat')body=grid(d.getFullYear(),d.getMonth(),false,evs)+'<h2>'+(cal.sel?fmt(cal.sel):'Ganzer Monat')+'</h2>'+tbl(cal.sel?sel.filter(e=>e.datum===cal.sel):sel);
+  else if(m==='jahr')body=`<div class="jg">${[...Array(12).keys()].map(i=>`<div class="jm"><b data-jm="${i}">${new Intl.DateTimeFormat('de-AT',{month:'long'}).format(new Date(d.getFullYear(),i,1))}</b>${grid(d.getFullYear(),i,true,evs)}</div>`).join('')}</div>`;
+  else body=tbl(sel);
+  return `<h2>Kalender</h2>${seg}${nav}${body}`},
+fortschritt(){const fs=C.fortschritt(db,C.events(db),jetzt(),db.einstellung);
+  return `<h2>${name(4)}</h2><p>ECTS-Countdown: ${C.ectsCountdown(fs)}</p><div class="scroll"><table><tr><th>Fach</th><th>ECTS</th><th>Status</th><th>Offen</th><th>Note</th></tr>${fs.map(x=>`<tr><td style="color:${x.erledigt?'#548235':x.fach.farbe}">${esc(x.fach.name)}</td><td>${x.fach.ects}</td><td>${chip(x.erledigt?'erledigt':'offen')}</td><td>${x.offen}</td><td>${esc(x.note)}</td></tr>`).join('')}</table></div>`},
+fristen(){const j=jetzt(),evs=C.events(db).filter(e=>FR.includes(e.art)&&!['erledigt','abgesagt'].includes(e.status_eingabe)).sort((a,b)=>C.ende(a)-C.ende(b));
+  const r=evs.map(e=>{const d=C.tageBis(C.ende(e),j),f=fach(e.fach_id),c=d<0?'#7F0000':d<=3?'#C00000':d<=7?'#ED7D31':'#548235';
+    return `<tr><td>${fmt(e.datum)}</td><td>${esc(e.titel)}</td><td>${f?esc(f.kurzname||f.name):''}</td><td><span class="chip" style="background:${c};color:#fff">${d<0?'überfällig':d===0?'heute':d+' Tage'}</span></td></tr>`}).join('');
+  return `<h2>Fristen</h2>${evs.length?`<div class="scroll"><table><tr><th>Datum</th><th>Titel</th><th>Fach</th><th>Countdown</th></tr>${r}</table></div>`:'<p>Keine offenen Fristen.</p>'}`}
+};
+function render(){
+  $('main').innerHTML=P[SEITEN[seite][0]]();
+  $('#lab').textContent=name(seite);$('#art').textContent=art()||'Einrichtung';
+  $('#dots').innerHTML=SEITEN.map((_,i)=>`<span class="${i===seite?'a':''}"></span>`).join('');
+}
+function go(i){seite=(i+SEITEN.length)%SEITEN.length;render();scrollTo(0,0)}
+function menu(hinweis){const ov=$('#ov');ov.hidden=false;
+  ov.innerHTML=`<button id="mx">Schließen</button>${hinweis?`<p><b>${esc(hinweis)}</b></p>`:''}<div class="tiles">${SEITEN.map((s,i)=>`<button class="tile${i===seite?' a':''}" data-g="${i}">${s[2]}<br>${esc(name(i))}</button>`).join('')}</div><h2>Einrichtung</h2><div class="ch">${ARTEN.map(a=>`<button data-a="${a}" class="${a===art()?'a':''}">${a}</button>`).join('')}</div><h2>Daten</h2><input id="pw" type="password" placeholder="Passwort" autocomplete="off" value="${esc((JSON.parse(localStorage.getItem(PW)||'{}')).pw||'')}"> <button id="cl">Excel aus der Cloud laden</button><p id="cm"></p><button id="ics">Kalender exportieren (.ics)</button> ${db.meta&&db.meta.beispiel?'':'<button id="rs">Alle Daten zurücksetzen</button>'}`}
+async function cloud(){const m=$('#cm'),p=$('#pw').value.trim();if(!p){m.textContent='Bitte Passwort eingeben.';return}
+  localStorage.setItem(PW,JSON.stringify({pw:p}));m.textContent='Lade ...';
+  try{const r=await fetch(WORKER,{headers:{Authorization:'Bearer '+p},cache:'no-store'});
+    if(r.status===401)throw new Error('Passwort falsch');if(!r.ok)throw new Error('HTTP '+r.status);
+    const b=await r.blob(),h=new Uint8Array(await b.slice(0,2).arrayBuffer());if(h[0]!==0x50||h[1]!==0x4B)throw new Error('keine Excel-Datei erhalten');
+    const imp=X.mapWorkbook(await X.readXlsx(new File([b],'p.xlsx')),db.einstellung.listen);X.ersetzeBeispiel(db,imp);save();
+    m.textContent=`Geladen: ${imp.fach.length} Fächer, ${imp.ereignis.length} Termine, ${imp.erledigung.length} Erledigungen.`;render()}
+  catch(e){m.textContent='Abruf nicht möglich: '+e.message}}
+function ics(){const BS=String.fromCharCode(92),NL=String.fromCharCode(10),CR=String.fromCharCode(13),ex=s=>String(s||'').split(BS).join(BS+BS).split(';').join(BS+';').split(',').join(BS+',').split(NL).join(BS+'n'),dk=d=>d.split('-').join(''),now=new Date().toISOString().slice(0,19).split('-').join('').split(':').join('')+'Z';
+  const L=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Studienplaner//DE','X-WR-CALNAME:Studienplaner'];
+  for(const e of C.events(db)){if(!e.datum)continue;const nx=new Date(e.datum+'T12:00');nx.setDate(nx.getDate()+1);
+    L.push('BEGIN:VEVENT','UID:'+e.id+'@studienplaner','DTSTAMP:'+now);
+    if(e.von)L.push('DTSTART:'+dk(e.datum)+'T'+e.von.split(':').join('')+'00','DTEND:'+dk(e.datum)+'T'+(e.bis||e.von).split(':').join('')+'00');else L.push('DTSTART;VALUE=DATE:'+dk(e.datum),'DTEND;VALUE=DATE:'+dk(C.iso(nx)));
+    L.push('SUMMARY:'+ex(e.titel));if(e.status_eingabe==='abgesagt')L.push('STATUS:CANCELLED');L.push('END:VEVENT')}
+  L.push('END:VCALENDAR');const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([L.join(CR+NL)+CR+NL],{type:'text/calendar'}));a.download='studienplaner.ics';a.click()}
+document.addEventListener('click',ev=>{const t=ev.target,g=s=>t.closest(s);let x;
+  if(g('#mb')||g('#art'))return menu();
+  if(g('#mx')){$('#ov').hidden=true;return}
+  if(x=g('[data-g]')){$('#ov').hidden=true;return go(Number(x.dataset.g))}
+  if(x=g('[data-a]')){localStorage.setItem(ART,x.dataset.a);render();return menu()}
+  if(g('#cl'))return cloud();if(g('#ics'))return ics();
+  if(g('#rs')){if(confirm('Alle lokalen Daten löschen? Die Excel-Datei in der Cloud bleibt unberührt.')){localStorage.removeItem(KEY);location.reload()}return}
+  if(g('#pv'))return go(seite-1);if(g('#nx'))return go(seite+1);
+  if(x=g('[data-t]')){const id=x.dataset.t,e=id.startsWith('E')?db.erledigung.find(y=>'E'+y.id===id):db.ereignis.find(y=>y.id===id);
+    if(e){e.status_eingabe=e.status_eingabe==='erledigt'?'offen':'erledigt';save();render()}return}
+  if(x=g('[data-cm]')){cal.m=x.dataset.cm;cal.sel='';render();return}
+  if(g('#eg')){const n=prompt('Name der Ansicht (z. B. Prüfungsphase)'),a=prompt('Beginn (JJJJ-MM-TT)'),b=prompt('Ende (JJJJ-MM-TT)');
+    if(n&&!isNaN(Date.parse(a))&&!isNaN(Date.parse(b))){const l=eig();l.push({n,a,b});localStorage.setItem(EIG,JSON.stringify(l));cal.m='e'+(l.length-1);render()}return}
+  if(g('#cp')||g('#cn')){const s=g('#cp')?-1:1,d=cal.d,m=cal.m;cal.sel='';
+    cal.d=m==='tag'?new Date(d.getFullYear(),d.getMonth(),d.getDate()+s):m==='woche'?new Date(d.getFullYear(),d.getMonth(),d.getDate()+7*s):m==='monat'?new Date(d.getFullYear(),d.getMonth()+s,1):m==='semester'?new Date(d.getFullYear(),d.getMonth()+6*s,1):new Date(d.getFullYear()+s,0,1);render();return}
+  if(x=g('[data-jm]')){cal.d=new Date(cal.d.getFullYear(),Number(x.dataset.jm),1);cal.m='monat';render();return}
+  if((x=g('.kt'))&&x.dataset.d){cal.sel=cal.sel===x.dataset.d?'':x.dataset.d;render()}
+});
+document.addEventListener('submit',ev=>{ev.preventDefault();const d=Object.fromEntries(new FormData(ev.target));
+  if(ev.target.id==='nf'){db.ereignis.push({id:'T'+Date.now(),datum:d.datum,von:d.von,bis:d.bis,fach_id:d.fach_id||null,titel:d.titel,art:d.art,status_eingabe:'offen',verschoben_auf:'',quelle:'manuell',notiz:'',serie_id:'',ext_uid:''})}
+  else if(ev.target.id==='ef'){db.erledigung.push({id:'G'+Date.now(),datum:d.bis,erledigen_bis:d.bis,von:'',bis:'',fach_id:d.fach_id||null,titel:d.titel,status_eingabe:'offen'})}
+  else return;save();render()});
+(async()=>{
+  db=JSON.parse(localStorage.getItem(KEY)||'null');
+  if(!db){db=await(await fetch('../data/beispiel.json')).json();save()}
+  db.erledigung=db.erledigung||[];db.note=db.note||[];db.semester=db.semester||[];db.ereignis=db.ereignis||[];db.fach=db.fach||[];
+  db.einstellung=Object.assign({vorlauf_in_arbeit_tage:7,wochen_bis_fach_erledigt:4},db.einstellung||{});
+  render();if(!art())menu('Willkommen! Wähle zuerst deine Einrichtung.');
+})();
