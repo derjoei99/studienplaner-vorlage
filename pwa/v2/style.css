@@ -37,3 +37,7 @@ details.neu input[name=titel]{flex:1 1 150px}
 #ov h2{font-size:.95rem;margin:14px 0 4px}
 #ov input{width:100%;margin-bottom:6px}
 .ch{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}.ch button{min-height:34px;padding:2px 10px;border-radius:17px}.ch button.a{background:var(--acc,#217346);color:var(--onacc,#fff);border-color:var(--acc,#217346)}
+input[type=range]{-webkit-appearance:none;appearance:none;height:16px;min-height:0;padding:0;border-radius:8px;border:1px solid var(--bd,#bbb);background:var(--line,#ddd);margin:8px 0}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;appearance:none;width:26px;height:26px;border-radius:50%;background:var(--acc,#217346);border:3px solid var(--bg,#fff);box-shadow:0 0 0 1px var(--bd,#888)}
+input[type=range]::-moz-range-thumb{width:20px;height:20px;border-radius:50%;background:var(--acc,#217346);border:3px solid var(--bg,#fff);box-shadow:0 0 0 1px var(--bd,#888)}
+#t-d{background:linear-gradient(90deg,#fff,#111)}
