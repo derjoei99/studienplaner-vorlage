@@ -11,6 +11,7 @@ const KEY=()=>aktiv().id==='p0'?'planer-db':'sp2-db-'+aktiv().id;
 new MutationObserver(()=>{
   const b=$('#ics');
   if(b&&!$('#if'))b.insertAdjacentHTML('afterend','<p>Kalender importieren (.ics-Datei):</p><input id="if" type="file" accept=".ics,text/calendar,text/plain"><p>Oder Kalender-Abo (Adresse):</p><input id="au" type="url" placeholder="https://... oder webcal://..." value="'+(localStorage.getItem(AU)||'').split('"').join('&quot;')+'"> <button id="ab">Abo abgleichen</button>');
+  if(b&&!$('#imp'))$('#ov').insertAdjacentHTML('beforeend','<p><a id="imp" href="impressum.html" style="display:inline-block;min-height:44px;line-height:44px">Impressum</a></p>');
 }).observe($('#ov'),{childList:true});
 
 // Gemeinsamer Abgleich: nur neue Termine hinzufuegen, nichts ueberschreiben
