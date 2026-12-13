@@ -19,8 +19,9 @@ Eine lose Sammlung, was in der Vorlage noch dazukommen kann. Reihenfolge und Ums
 
 ## Daten
 
-- [ ] Import aus einer Kalenderdatei (.ics) in die Terminliste, Schritt für Schritt erklärt
-- [ ] Export der Terminliste als .ics für Handy und Kalender-Apps
+- [x] .ics-Import in der PWA (ohne Überschreiben, laut PWA-README)
+- [ ] .ics-Import in die Excel-Terminliste, Schritt für Schritt erklärt
+- [ ] .ics-Export der Excel-Terminliste für Handy und Kalender-Apps
 - [ ] Anwesenheitsliste für Lehrveranstaltungen mit Anwesenheitspflicht
 - [ ] Literaturliste mit Status (gelesen, exzerpiert, zitiert)
 
