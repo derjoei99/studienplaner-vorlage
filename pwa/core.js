@@ -1,4 +1,3 @@
-
 export const pad=n=>String(n).padStart(2,'0');
 export const iso=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
 export const parse=(d,t)=>{const[y,m,da]=d.split('-').map(Number);const[h,mi]=(t||'00:00').split(':').map(Number);return new Date(y,m-1,da,h,mi)};
@@ -52,8 +51,10 @@ export function fortschritt(db,evs,jetzt,s){
     const letzte=mine.reduce((m,e)=>Math.max(m,ende(e).getTime()),0);
     const n=db.note.filter(x=>x.fach_id===f.id).sort((a,b)=>b.versuch-a.versuch)[0];
     const bestanden=n&&n.note!==''&&n.note!=='5';
-    const erledigt=bestanden||(alle&&jetzt.getTime()>letzte+s.wochen_bis_fach_erledigt*7*864e5);
-    return{fach:f,erledigt,note:n?n.note:'',offen:mine.filter(e=>e.status_eingabe==='offen').length};
+    const auto=bestanden||(alle&&jetzt.getTime()>letzte+s.wochen_bis_fach_erledigt*7*864e5);
+    const man=(db.fachstatus&&db.fachstatus[f.id])||'';
+    const erledigt=man==='erledigt'?true:man?false:auto;
+    return{fach:f,erledigt,note:n?n.note:'',offen:mine.filter(e=>e.status_eingabe==='offen').length,manuell:man};
   });
 }
 export const ectsCountdown=fs=>fs.filter(x=>!x.erledigt).reduce((s,x)=>s+x.fach.ects,0);
