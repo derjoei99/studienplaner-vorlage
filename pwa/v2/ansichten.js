@@ -50,10 +50,10 @@ function zeitleiste(tl,evs,db,einzel){
   const fn=e=>{const f=fach(e.fach_id);return f?' <small>'+esc(f.kurzname||f.name)+'</small>':''};
   const blk=x=>{
     const e=x.e,f=fach(e.fach_id),st=C.anzeigeStatus(e,jetzt,db.einstellung),top=(x.s-h0*60)*H/60,hp=Math.max((x.t-x.s)*H/60,22);
-    return `<div class="ag-b${st==='abgesagt'?' abg':''}${st==='erledigt'?' erl':''}" style="top:${top}px;height:${hp}px;left:calc(${x.l}*100%/${x.n});width:calc(100%/${x.n} - 2px);border-left-color:${f?esc(f.farbe):'var(--acc,#217346)'}" title="${esc(e.titel)} (${esc(st)})">${einzel?box(e):''}<b>${esc(e.von)}${e.bis?'-'+esc(e.bis):''}</b> ${esc(e.titel)}${fn(e)}</div>`;
+    return `<div data-ag="${esc(e.id)}" class="ag-b${st==='abgesagt'?' abg':''}${st==='erledigt'?' erl':''}" style="top:${top}px;height:${hp}px;left:calc(${x.l}*100%/${x.n});width:calc(100%/${x.n} - 2px);border-left-color:${f?esc(f.farbe):'var(--acc,#217346)'}" title="${esc(e.titel)} (${esc(st)})">${einzel?box(e):''}<b>${esc(e.von)}${e.bis?'-'+esc(e.bis):''}</b> ${esc(e.titel)}${fn(e)}</div>`;
   };
   const kopf=tl.map(d=>`<div class="ag-k${C.iso(d)===heute?' h':''}">${esc(new Intl.DateTimeFormat('de-AT',{weekday:'short',day:'2-digit',month:'2-digit'}).format(d))}</div>`).join('');
-  const gz=proTag.map((l,i)=>`<div class="ag-gc">${l.filter(e=>!e.von).map(e=>`<div class="ag-g${e.status_eingabe==='abgesagt'?' abg':''}">${box(e)}${esc(e.titel)}${fn(e)}</div>`).join('')}</div>`).join('');
+  const gz=proTag.map((l,i)=>`<div class="ag-gc">${l.filter(e=>!e.von).map(e=>`<div data-ag="${esc(e.id)}" class="ag-g${e.status_eingabe==='abgesagt'?' abg':''}">${box(e)}${esc(e.titel)}${fn(e)}</div>`).join('')}</div>`).join('');
   const nm=jetzt.getHours()*60+jetzt.getMinutes();
   const cols=items.map((l,i)=>`<div class="ag-c${keys[i]===heute?' h':''}" style="height:${gh}px">${l.map(blk).join('')}${keys[i]===heute&&nm>=h0*60&&nm<=h1*60?`<div class="ag-jetzt" style="top:${(nm-h0*60)*H/60}px"></div>`:''}</div>`).join('');
   const std=[...Array(h1-h0).keys()].map(i=>`<span style="top:${i*H}px">${hh(h0+i)}</span>`).join('');
@@ -90,6 +90,38 @@ function anwenden(){
     alt.outerHTML=zeitleiste(tl,evs,db,m==='tag');
   }
 }
-document.head.insertAdjacentHTML('beforeend','<style>.ag-w{overflow:auto;border:1px solid var(--bd,#a6a6a6);border-radius:8px;margin:6px 0}.ag-r{display:grid}.ag-k{padding:4px;text-align:center;font-weight:600;background:var(--th,#d9d9d9);border-left:1px solid var(--bd,#a6a6a6)}.ag-k.h{background:#FFF2CC;color:#1b1b1b}.ag-gz{border-bottom:1px solid var(--bd,#a6a6a6)}.ag-l,.ag-std{font-size:.7rem;color:var(--ink,#1b1b1b);opacity:.7}.ag-l{padding:4px 2px}.ag-gc{border-left:1px solid var(--line,#ddd);padding:2px;min-height:28px}.ag-g{font-size:.8rem;padding:2px 4px;margin:1px 0;border-radius:4px;background:var(--accbg,#e2efda)}.ag-g input,.ag-b input{width:18px;height:18px;min-height:0;padding:0;vertical-align:middle}.ag-std{position:relative}.ag-std span{position:absolute;right:4px;transform:translateY(-50%)}.ag-std span:first-child{transform:none}.ag-c{position:relative;border-left:1px solid var(--line,#ddd);background-image:repeating-linear-gradient(to bottom,var(--line,#ddd) 0 1px,transparent 1px 48px)}.ag-c.h{background-color:rgba(255,192,0,.08)}.ag-b{position:absolute;overflow:hidden;font-size:.78rem;line-height:1.2;padding:2px 4px;border-radius:4px;border-left:4px solid var(--acc,#217346);background:var(--accbg,#e2efda);color:var(--ink,#1b1b1b)}.ag-b.erl{opacity:.55}.ag-b.abg,.ag-g.abg{text-decoration:line-through;background:#FFC7CE;color:#5a0000}.ag-jetzt{position:absolute;left:0;right:0;height:2px;background:#C00000;z-index:1}.ag-sem{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px;margin:6px 0}.ag-m b{display:block;color:var(--acc,#217346);margin-bottom:2px}.ag-mg{display:grid;grid-template-columns:repeat(7,1fr);gap:2px;text-align:center}.ag-n{font-size:.7rem;opacity:.7}.ag-t{font-size:.8rem;min-height:30px;border-radius:4px}.ag-t.h{background:#FFF2CC;color:#1b1b1b;border:1px solid #FFC000}.ag-t.aus{opacity:.35}.ag-t i{display:inline-block;width:5px;height:5px;border-radius:50%;background:var(--acc,#217346);margin:0 1px}</style>');
+document.head.insertAdjacentHTML('beforeend','<style>.ag-w{overflow:auto;border:1px solid var(--bd,#a6a6a6);border-radius:8px;margin:6px 0}.ag-r{display:grid}.ag-k{padding:4px;text-align:center;font-weight:600;background:var(--th,#d9d9d9);border-left:1px solid var(--bd,#a6a6a6)}.ag-k.h{background:#FFF2CC;color:#1b1b1b}.ag-gz{border-bottom:1px solid var(--bd,#a6a6a6)}.ag-l,.ag-std{font-size:.7rem;color:var(--ink,#1b1b1b);opacity:.7}.ag-l{padding:4px 2px}.ag-gc{border-left:1px solid var(--line,#ddd);padding:2px;min-height:28px}.ag-g{font-size:.8rem;padding:2px 4px;margin:1px 0;border-radius:4px;background:var(--accbg,#e2efda)}.ag-g input,.ag-b input{width:18px;height:18px;min-height:0;padding:0;vertical-align:middle}.ag-std{position:relative}.ag-std span{position:absolute;right:4px;transform:translateY(-50%)}.ag-std span:first-child{transform:none}.ag-c{position:relative;border-left:1px solid var(--line,#ddd);background-image:repeating-linear-gradient(to bottom,var(--line,#ddd) 0 1px,transparent 1px 48px)}.ag-c.h{background-color:rgba(255,192,0,.08)}.ag-b{position:absolute;overflow:hidden;font-size:.78rem;line-height:1.2;padding:2px 4px;border-radius:4px;border-left:4px solid var(--acc,#217346);background:var(--accbg,#e2efda);color:var(--ink,#1b1b1b)}.ag-b.erl{opacity:.55}.ag-b.abg,.ag-g.abg{text-decoration:line-through;background:#FFC7CE;color:#5a0000}.ag-jetzt{position:absolute;left:0;right:0;height:2px;background:#C00000;z-index:1}.ag-sem{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px;margin:6px 0}.ag-m b{display:block;color:var(--acc,#217346);margin-bottom:2px}.ag-mg{display:grid;grid-template-columns:repeat(7,1fr);gap:2px;text-align:center}.ag-n{font-size:.7rem;opacity:.7}.ag-t{font-size:.8rem;min-height:30px;border-radius:4px}.ag-t.h{background:#FFF2CC;color:#1b1b1b;border:1px solid #FFC000}.ag-t.aus{opacity:.35}.ag-det{border:1px solid var(--accbd,#a9d08e);background:var(--accbg,#e2efda);color:var(--ink,#1b1b1b);border-radius:10px;padding:8px 10px;margin:6px 0;line-height:1.8}.ag-b,.ag-g{cursor:pointer}.ag-t i{display:inline-block;width:5px;height:5px;border-radius:50%;background:var(--acc,#217346);margin:0 1px}</style>');
+const KEY=()=>aktiv().id==='p0'?'planer-db':'sp2-db-'+aktiv().id;
+function finde(db,id){
+  if(id.charAt(0)==='E'){const i=db.erledigung.findIndex(y=>'E'+y.id===id);if(i>=0)return{e:db.erledigung[i],erl:true}}
+  const j=db.ereignis.findIndex(y=>y.id===id);
+  return j>=0?{e:db.ereignis[j],erl:false}:null;
+}
+document.addEventListener('click',ev=>{
+  const x=ev.target.closest('[data-ag]');
+  if(!x||ev.target.closest('input,button'))return;
+  const db=laden(),id=x.getAttribute('data-ag'),f=db&&finde(db,id),w=x.closest('.ag-w');
+  if(!f||!w)return;
+  const e=C.events(db).find(y=>y.id===id)||f.e,fa=db.fach.find(a=>a.id===e.fach_id),st=C.anzeigeStatus(e,new Date(),db.einstellung),q=esc(id);
+  const old=document.querySelector('.ag-det');if(old)old.remove();
+  w.insertAdjacentHTML('afterend',`<div class="ag-det"><b>${esc(e.titel)}</b><br>${esc(e.datum)} ${esc(e.von)}${e.bis?'-'+esc(e.bis):''}${fa?' · '+esc(fa.name):''} · ${esc(st)}<br><button data-ed="${q}">✎ Bearbeiten</button> <button data-del="${q}">🗑 Löschen</button></div>`);
+});
+document.addEventListener('click',ev=>{
+  const b=ev.target.closest('[data-ed]');
+  if(!b)return;
+  ev.stopPropagation();ev.preventDefault();
+  const id=b.getAttribute('data-ed'),db=laden(),f=db&&finde(db,id);
+  if(!f)return;
+  const e=f.e,feld=f.erl?'erledigen_bis':'datum';
+  const t=prompt('Titel',e.titel||'');if(t===null||!t.trim())return;
+  const d=prompt('Datum (JJJJ-MM-TT)',e[feld]||e.datum||'');
+  if(d===null||!/^\d{4}-\d{2}-\d{2}$/.test(d)||isNaN(Date.parse(d))){alert('Bitte das Datum so eingeben: 2026-12-31');return}
+  const v=prompt('Beginn (HH:MM, leer = ganztägig)',e.von||'');if(v===null)return;
+  const z=prompt('Ende (HH:MM, leer = offen)',e.bis||'');if(z===null)return;
+  const ok=s=>s===''||/^([01]\d|2[0-3]):[0-5]\d$/.test(s),vv=v.trim(),zz=z.trim();
+  if(!ok(vv)||!ok(zz)||(zz&&!vv)||(vv&&zz&&zz<=vv)){alert('Uhrzeit bitte so: 09:30 (Ende nach Beginn)');return}
+  e.titel=t.trim();e[feld]=d;if(f.erl)e.datum=d;e.von=vv;e.bis=zz;
+  localStorage.setItem(KEY(),JSON.stringify(db));location.reload();
+},true);
 const main=document.querySelector('main');
 if(main){new MutationObserver(anwenden).observe(main,{childList:true});anwenden()}
