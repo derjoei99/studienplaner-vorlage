@@ -62,7 +62,7 @@ kalender(){const z=zeitr(),m=cal.m,d=cal.d,evs=C.events(db),E=eig();
 fortschritt(){const fs=C.fortschritt(db,C.events(db),jetzt(),db.einstellung),m=cal.fp||'gesamt',W=wort();
   const sems=db.semester.filter(s=>s.art==='Semester');
   const FF=`<details class="neu"><summary>${W} anlegen</summary><form id="ff"><input name="name" placeholder="Name" required><input name="ects" type="number" min="0" step="0.5" placeholder="ECTS" required><select name="semester_id">${sems.map(s=>`<option value="${esc(s.id)}">${esc(s.name)}</option>`).join('')}</select><button>Speichern</button></form></details>${db.fach.length?`<details class="neu"><summary>Note eintragen</summary><form id="nof"><select name="fach_id">${db.fach.map(f=>`<option value="${esc(f.id)}">${esc(f.name)}</option>`).join('')}</select><input name="note" placeholder="Note, z. B. 2 (leer = löschen)" maxlength="6"><input name="versuch" type="number" min="1" max="9" value="1" aria-label="Versuch"><button>Speichern</button></form></details>`:''}<details class="neu"><summary>Semester / Phase anlegen</summary><form id="sf"><input name="name" placeholder="Name, z. B. 1. Semester" required><input type="date" name="beginn" required><input type="date" name="ende" required><button>Speichern</button></form></details>`;
-  if(!fs.length)return `<h2>${name(4)}</h2><p>Noch nichts angelegt.</p>${FF}`;
+  if(!fs.length)return `<h2>${name(SEITEN.findIndex(s=>s[0]==='fortschritt'))}</h2><p>Noch nichts angelegt.</p>${FF}`;
   const ord=db.semester.map(s=>s.id),sn=id=>{const s=db.semester.find(x=>x.id===id);return s?s.name:'ohne Semester'};
   const ids=[...new Set(fs.map(x=>x.fach.semester_id||''))].sort((p,q)=>ord.indexOf(p)-ord.indexOf(q));
   const agg=l=>{const e=l.reduce((s,x)=>s+(Number(x.fach.ects)||0),0),d=l.filter(x=>x.erledigt).reduce((s,x)=>s+(Number(x.fach.ects)||0),0);return{e,d,p:e?Math.round(d/e*100):0,n:l.length,nd:l.filter(x=>x.erledigt).length}};
@@ -75,7 +75,7 @@ fortschritt(){const fs=C.fortschritt(db,C.events(db),jetzt(),db.einstellung),m=c
     body=`<div class="top"><div class="donut" style="--p:${g.p}"><b>${g.p}%</b></div><div><p><b>${g.d}</b> von ${g.e} ECTS erledigt</p><p>${g.nd} von ${g.n} Fächern erledigt</p><p>ECTS-Countdown: ${C.ectsCountdown(fs)}</p></div></div><h2>Pro Semester</h2>${ids.map(i=>{const s=agg(fs.filter(x=>(x.fach.semester_id||'')===i));return `<div class="sr"><span>${esc(sn(i))}</span>${bar(s.p)}<span>${s.d}/${s.e} ECTS</span></div>`}).join('')}<h2>Alle Fächer</h2>${T(fs)}`}
   else{const l=fs.filter(x=>(x.fach.semester_id||'')===m),s=agg(l);
     body=`<div class="top"><div class="donut" style="--p:${s.p}"><b>${s.p}%</b></div><div><p><b>${esc(sn(m))}</b></p><p>${s.d} von ${s.e} ECTS erledigt</p><p>${s.nd} von ${s.n} Fächern erledigt</p></div></div>${T(l)}`}
-  return `<h2>${name(4)}</h2>${seg}${body}${FF}`},
+  return `<h2>${name(SEITEN.findIndex(s=>s[0]==='fortschritt'))}</h2>${seg}${body}${FF}`},
 fristen(){const j=jetzt(),evs=C.events(db).filter(e=>FR.includes(e.art)&&!['erledigt','abgesagt'].includes(e.status_eingabe)).sort((a,b)=>C.ende(a)-C.ende(b));
   const r=evs.map(e=>{const d=C.tageBis(C.ende(e),j),f=fach(e.fach_id),c=d<0?'#7F0000':d<=3?'#C00000':d<=7?'#ED7D31':'#548235';
     return `<tr><td>${fmt(e.datum)}</td><td>${esc(e.titel)}</td><td>${f?esc(f.kurzname||f.name):''}</td><td><span class="chip" style="background:${c};color:#fff">${d<0?'überfällig':d===0?'heute':d+' Tage'}</span></td></tr>`}).join('');

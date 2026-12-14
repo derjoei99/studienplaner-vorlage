@@ -2,7 +2,7 @@
 // Rueckgaengig machen: die Zeile mit tabs.js in index.html entfernen.
 import*as C from '../core.js';
 const SP=window.SP;
-const BASIS=SP.SEITEN.length;
+const BASE=SP.SEITEN.slice();
 const esc=SP.esc;
 const KEY=()=>'sp2-eigene-tabs-'+SP.prof().id;
 const TYPEN=[['notiz','Notizblock'],['heute','Heute'],['termine','Alle Termine'],['erledigungen','Erledigungen'],['kalender','Kalender'],['fortschritt','Fortschritt'],['fristen','Fristen']];
@@ -51,9 +51,9 @@ function homeHtml(){
 }
 SP.vorRender=()=>{
   const l=lade();
-  SP.SEITEN.length=BASIS;
-  SP.SEITEN.push(['home','Home','\ud83c\udfe0']);SP.P.home=homeHtml;
-  l.forEach(t=>{const k='t_'+t.id;SP.SEITEN.push([k,t.name,t.icon||'📄']);SP.P[k]=()=>seitenHtml(t.id)});
+  SP.P.home=homeHtml;
+  const extra=l.map(t=>{const k='t_'+t.id;SP.P[k]=()=>seitenHtml(t.id);return[k,t.name,t.icon||'📄']});
+  SP.SEITEN.splice(0,SP.SEITEN.length,['home','Home','\ud83c\udfe0'],...BASE,...extra);
   if(SP.seite>=SP.SEITEN.length)SP.seite=SP.SEITEN.length-1;
 };
 document.head.insertAdjacentHTML('beforeend','<style>header h1{cursor:pointer}.hs{display:flex;gap:10px;margin:8px 0}.hs div{flex:1;border:1px solid var(--accbd,#a9d08e);background:var(--accbg,#e2efda);color:var(--ink,#1b1b1b);border-radius:10px;padding:8px;text-align:center}.hs b{display:block;font-size:1.6rem;color:var(--acc,#217346)}.hs span{font-size:.8rem}.hg{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:8px}.hk{min-height:72px;border-radius:12px;font-size:.9rem}.hk span{display:block;font-size:1.5rem}footer{gap:4px;padding:4px 8px calc(4px + env(safe-area-inset-bottom))}footer>button{width:40px;min-height:44px;padding:0}footer>button:disabled{opacity:.3}#lab{display:none}#mid{min-width:0}#dots{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none}#dots::-webkit-scrollbar{display:none}.ft{flex:none;width:auto;min-height:44px;min-width:44px;padding:2px 8px;border-radius:12px;font-size:1.05rem;font-weight:400;line-height:1.1}.ft span{display:block;font-size:.6rem;max-width:64px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.ft.a{background:var(--accbg,#e2efda);border-color:var(--acc,#217346);color:var(--acc,#217346);font-weight:700}#tplus{font-size:1.4rem;color:var(--acc,#217346)}.tb{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:6px 0}.tb button{min-height:34px;padding:2px 12px;border-radius:17px}.tb button.a{background:var(--acc,#217346);color:var(--onacc,#fff);border-color:var(--acc,#217346)}.blk{margin:10px 0}.blk.ed{border:2px dashed var(--accbd,#a9d08e);border-radius:10px;padding:6px}.blk.drag{opacity:.55;outline:2px solid var(--acc,#217346)}.bk{display:flex;align-items:center;gap:8px;margin-bottom:4px}.bk b{flex:1}.bk button{min-height:32px;padding:0 10px}.bh{display:inline-grid;place-items:center;width:44px;height:36px;font-size:1.3rem;border:1px solid var(--bd,#bbb);border-radius:8px;touch-action:none;cursor:grab;user-select:none}.nbl{display:flex;flex-direction:column;gap:6px}.nbl select{align-self:flex-start;min-height:34px}.nbl textarea{width:100%;min-height:45vh;resize:vertical;border:1px solid var(--bd,#bbb);border-radius:8px;padding:0 10px;font:16px/28px Calibri,Roboto,Arial,sans-serif;color:var(--ink,#1b1b1b);background-color:var(--bg,#fff);background-attachment:local}.nbl textarea.liniert{background-image:repeating-linear-gradient(to bottom,transparent 0 27px,rgba(90,130,200,.45) 27px 28px)}.nbl textarea.kariert{background-image:linear-gradient(to right,rgba(90,130,200,.45) 1px,transparent 1px),repeating-linear-gradient(to bottom,transparent 0 27px,rgba(90,130,200,.45) 27px 28px);background-size:28px 100%,100% 100%}.nbl textarea.punktiert{background-image:radial-gradient(circle,rgba(90,130,200,.8) 1.3px,transparent 1.6px);background-size:28px 28px;background-position:14px 14px}</style>');
