@@ -49,7 +49,7 @@ function homeHtml(){
   const kach=SP.SEITEN.map((s,i)=>s[0]==='home'?'':`<button class="hk" data-g="${i}"><span>${s[2]||''}</span>${esc(s[1]||'Fortschritt')}</button>`).join('');
   return `<h2>\ud83c\udfe0 ${esc(new Intl.DateTimeFormat('de-AT',{dateStyle:'full'}).format(jetzt))}</h2>${info}<h2>Bereiche</h2><div class="hg">${kach}<button class="hk" data-newtab="1"><span>+</span>Neuer Tab</button></div>`;
 }
-const mitte=()=>{const d=document.querySelector('#dots'),a=d&&d.querySelector('.a');if(!a)return;const r=d.getBoundingClientRect(),q=a.getBoundingClientRect();d.scrollLeft+=(q.left+q.width/2)-(r.left+r.width/2)};
+const mitte=()=>{const lb=document.querySelector('#lab');document.title=(lb&&lb.textContent?lb.textContent+' \u00b7 ':'')+'Studienplaner';const d=document.querySelector('#dots'),a=d&&d.querySelector('.a');if(!a)return;const r=d.getBoundingClientRect(),q=a.getBoundingClientRect();d.scrollLeft+=(q.left+q.width/2)-(r.left+r.width/2)};
 SP.vorRender=()=>{
   const l=lade();
   SP.P.home=homeHtml;
