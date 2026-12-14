@@ -48,7 +48,7 @@ heute(){const t=C.iso(jetzt()),evs=C.events(db),lim=C.iso(new Date(jetzt().getFu
   const tag=evs.filter(e=>e.datum===t),auf=evs.filter(e=>e.art==='Planung'&&e.status_eingabe!=='erledigt'&&(e.frist||e.datum)<=lim),n=C.naechster(evs,jetzt());
   return `<h2>${new Intl.DateTimeFormat('de-AT',{dateStyle:'full'}).format(jetzt())}</h2><h2>Termine heute</h2>${tbl(tag)}<h2>Aufgaben (bis 7 Tage)</h2>${tbl(auf)}<p>Nächster Termin: ${n?fmt(n.datum)+' '+esc(n.von)+' '+esc(n.titel):'keiner'}</p>`},
 termine(){return `<h2>Alle Termine</h2>${neuForm()}${tbl(C.events(db).filter(e=>e.art!=='Planung'))}`},
-erledigungen(){return `<h2>Erledigungen</h2><details class="neu" open><summary>Neue Aufgabe</summary><form id="ef"><input name="titel" placeholder="Aufgabe" required><input type="date" name="bis" required><select name="fach_id">${fachOpt()}</select><button>Speichern</button></form></details>${tbl(C.events(db).filter(e=>e.art==='Planung'))}`},
+erledigungen(){return `<h2>Erledigungen</h2><details class="neu"><summary>Neue Aufgabe</summary><form id="ef"><input name="titel" placeholder="Aufgabe" required><input type="date" name="bis" required><select name="fach_id">${fachOpt()}</select><button>Speichern</button></form></details>${tbl(C.events(db).filter(e=>e.art==='Planung'))}`},
 kalender(){const z=zeitr(),m=cal.m,d=cal.d,evs=C.events(db),E=eig();
   const mod=[['tag','Tag'],['woche','Woche'],['monat','Monat'],['semester','Semester'],['jahr','Jahr'],...E.map((x,i)=>['e'+i,x.n])];
   const seg=`<div class="seg">${mod.map(([k,t])=>`<button data-cm="${k}" class="${k===m?'a':''}">${esc(t)}</button>`).join('')}<button id="eg">+ Eigene</button></div>`;
@@ -61,7 +61,7 @@ kalender(){const z=zeitr(),m=cal.m,d=cal.d,evs=C.events(db),E=eig();
   return `<h2>Kalender</h2>${seg}${nav}${body}`},
 fortschritt(){const fs=C.fortschritt(db,C.events(db),jetzt(),db.einstellung),m=cal.fp||'gesamt',W=wort();
   const sems=db.semester.filter(s=>s.art==='Semester');
-  const FF=`<details class="neu"><summary>${W} anlegen</summary><form id="ff"><input name="name" placeholder="Name" required><input name="ects" type="number" min="0" step="0.5" placeholder="ECTS" required><select name="semester_id">${sems.map(s=>`<option value="${esc(s.id)}">${esc(s.name)}</option>`).join('')}</select><button>Speichern</button></form></details><details class="neu"><summary>Semester / Phase anlegen</summary><form id="sf"><input name="name" placeholder="Name, z. B. 1. Semester" required><input type="date" name="beginn" required><input type="date" name="ende" required><button>Speichern</button></form></details>`;
+  const FF=`<details class="neu"><summary>${W} anlegen</summary><form id="ff"><input name="name" placeholder="Name" required><input name="ects" type="number" min="0" step="0.5" placeholder="ECTS" required><select name="semester_id">${sems.map(s=>`<option value="${esc(s.id)}">${esc(s.name)}</option>`).join('')}</select><button>Speichern</button></form></details>${db.fach.length?`<details class="neu"><summary>Note eintragen</summary><form id="nof"><select name="fach_id">${db.fach.map(f=>`<option value="${esc(f.id)}">${esc(f.name)}</option>`).join('')}</select><input name="note" placeholder="Note, z. B. 2 (leer = löschen)" maxlength="6"><input name="versuch" type="number" min="1" max="9" value="1" aria-label="Versuch"><button>Speichern</button></form></details>`:''}<details class="neu"><summary>Semester / Phase anlegen</summary><form id="sf"><input name="name" placeholder="Name, z. B. 1. Semester" required><input type="date" name="beginn" required><input type="date" name="ende" required><button>Speichern</button></form></details>`;
   if(!fs.length)return `<h2>${name(4)}</h2><p>Noch nichts angelegt.</p>${FF}`;
   const ord=db.semester.map(s=>s.id),sn=id=>{const s=db.semester.find(x=>x.id===id);return s?s.name:'ohne Semester'};
   const ids=[...new Set(fs.map(x=>x.fach.semester_id||''))].sort((p,q)=>ord.indexOf(p)-ord.indexOf(q));
@@ -83,12 +83,15 @@ fristen(){const j=jetzt(),evs=C.events(db).filter(e=>FR.includes(e.art)&&!['erle
 };
 document.head.insertAdjacentHTML('beforeend','<style>.bar{flex:1;height:14px;background:#ddd;border-radius:7px;overflow:hidden}.bar i{display:block;height:100%;background:#217346}.sr{display:flex;align-items:center;gap:8px;margin:6px 0}.sr span:first-child{width:110px}.sr span:last-child{width:90px;text-align:right}.top{display:flex;align-items:center;gap:16px;margin:8px 0}.donut{flex:none;width:112px;height:112px;border-radius:50%;display:grid;place-items:center;background:conic-gradient(#217346 calc(var(--p)*1%),#ddd 0)}.donut b{width:78px;height:78px;border-radius:50%;background:#fff;display:grid;place-items:center;font-size:1.2rem}</style>');
 function render(){
+  if(window.SP&&SP.vorRender)SP.vorRender();
   let h;try{h=P[SEITEN[seite][0]]()}catch(e){h='<p>Fehler: '+esc(e.message)+'</p>'}
   $('main').innerHTML=h;
   $('#lab').textContent=name(seite);$('#art').textContent=prof().name+' · '+(art()||'Einrichtung');
-  $('#dots').innerHTML=SEITEN.map((_,i)=>`<span class="${i===seite?'a':''}"></span>`).join('');
+  $('#dots').innerHTML=SEITEN.map((s,i)=>`<button class="ft${i===seite?' a':''}" data-g="${i}" aria-label="${esc(name(i))}">${s[2]||''}<span>${esc(name(i))}</span></button>`).join('')+'<button class="ft" id="tplus" aria-label="Neuer Tab">+</button>';
+  $('#pv').disabled=seite===0;$('#nx').disabled=seite===SEITEN.length-1;
+  const dd=$('#dots'),aa=dd.querySelector('.a');if(aa)dd.scrollLeft=aa.offsetLeft-dd.clientWidth/2+aa.offsetWidth/2;
 }
-function go(i){seite=(i+SEITEN.length)%SEITEN.length;render();scrollTo(0,0)}
+function go(i){seite=Math.max(0,Math.min(SEITEN.length-1,i));render();scrollTo(0,0)}
 function menu(hinweis){const ov=$('#ov');ov.hidden=false;
   ov.innerHTML=`<button id="mx">Schließen</button>${hinweis?`<p><b>${esc(hinweis)}</b></p>`:''}<div class="tiles">${SEITEN.map((s,i)=>`<button class="tile${i===seite?' a':''}" data-g="${i}">${s[2]}<br>${esc(name(i))}</button>`).join('')}</div><h2>Profile</h2><div class="ch">${profile().map(p=>`<button data-pf="${esc(p.id)}" class="${p.id===prof().id?'a':''}">${esc(p.name)}</button>`).join('')}</div><form id="pf"><input name="name" placeholder="Neues Profil, z. B. Master 2" required><select name="art">${ARTEN.map(a=>`<option>${a}</option>`).join('')}</select><button>Profil anlegen</button></form><button id="pr">Umbenennen</button> ${profile().length>1?'<button id="pd">Profil löschen</button>':''}<h2>Art dieses Profils</h2><div class="ch">${ARTEN.map(a=>`<button data-a="${a}" class="${a===art()?'a':''}">${a}</button>`).join('')}</div><h2>Daten</h2><p>Excel-Datei von deinem Gerät:</p><input id="xf" type="file" accept=".xlsx"><p>Oder aus deiner eigenen Cloud (optional):</p><input id="cu" type="url" placeholder="Cloud-Adresse (https://...)" value="${esc(localStorage.getItem(CU)||'')}"><input id="pw" type="password" placeholder="Passwort" autocomplete="off" value="${esc((JSON.parse(localStorage.getItem(PW)||'{}')).pw||'')}"> <button id="cl">Excel aus der Cloud laden</button><p id="cm"></p><button id="ics">Kalender exportieren (.ics)</button> ${db.meta&&db.meta.beispiel?'':'<button id="rs">Alle Daten zurücksetzen</button>'}`}
 async function importiere(f){const imp=X.mapWorkbook(await X.readXlsx(f),db.einstellung.listen);X.ersetzeBeispiel(db,imp);save();
@@ -137,6 +140,7 @@ document.addEventListener('submit',ev=>{ev.preventDefault();const d=Object.fromE
   else if(ev.target.id==='ef'){db.erledigung.push({id:'G'+Date.now(),datum:d.bis,erledigen_bis:d.bis,von:'',bis:'',fach_id:d.fach_id||null,titel:d.titel,status_eingabe:'offen'})}
   else if(ev.target.id==='ff'){db.fach.push({id:'F'+Date.now(),name:d.name,kurzname:d.name.slice(0,8),farbe:'#217346',ects:Number(d.ects)||0,reihenfolge:db.fach.length+1,semester_id:d.semester_id||''})}
   else if(ev.target.id==='sf'){db.semester.push({id:'S'+Date.now(),name:d.name,art:'Semester',beginn:d.beginn,ende:d.ende})}
+  else if(ev.target.id==='nof'){const v=Number(d.versuch)||1,nt=String(d.note||'').trim();db.note=db.note.filter(x=>!(x.fach_id===d.fach_id&&Number(x.versuch)===v));if(nt)db.note.push({fach_id:d.fach_id,versuch:v,note:nt})}
   else if(ev.target.id==='pf'){const l=profile(),id='p'+Date.now();l.push({id,name:d.name,art:d.art});setP(l);localStorage.setItem(AK,id);cal.fp='';cal.sel='';laden().then(()=>{render();menu()});return}
   else return;save();render()});
 async function laden(){
@@ -145,4 +149,5 @@ async function laden(){
   db.erledigung=db.erledigung||[];db.note=db.note||[];db.semester=db.semester||[];db.ereignis=db.ereignis||[];db.fach=db.fach||[];
   db.einstellung=Object.assign({vorlauf_in_arbeit_tage:7,wochen_bis_fach_erledigt:4},db.einstellung||{});
 }
+window.SP={SEITEN,P,go,render,esc,prof,get seite(){return seite},set seite(v){seite=v}};
 (async()=>{await laden();render();if(!art())menu('Willkommen! Wähle zuerst deine Einrichtung.')})();

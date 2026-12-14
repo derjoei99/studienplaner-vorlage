@@ -76,12 +76,14 @@ function semester(a,b,evs){
   }
   return `<div class="ag-sem">${h}</div>`;
 }
-function warnung(a,b){
-  if(b<a)return 'Das Ende liegt vor dem Beginn.';
-  const mo=a.getDate()===1&&b.getFullYear()===a.getFullYear()&&b.getMonth()===a.getMonth()&&b.getDate()===new Date(b.getFullYear(),b.getMonth()+1,0).getDate();
-  if(mo)return 'Diese Phase entspricht genau einem Monat. Die Monatsansicht zeigt dasselbe.';
-  if((b-a)/864e5>366)return 'Diese Phase ist l\u00e4nger als ein Jahr. Die Ansicht wird sehr lang.';
-  return '';
+function warnung(a,b,db){
+  if(b<a)return{t:'Das Ende liegt vor dem Beginn.',ig:false};
+  const ka=C.iso(a),kb=C.iso(b),y=a.getFullYear();
+  if(a.getDate()===1&&kb===C.iso(new Date(y,a.getMonth()+1,0)))return{t:'Diese Phase entspricht genau einem Monat. Die Monatsansicht zeigt dasselbe.',ig:true};
+  if(a.getDay()===1&&Math.round((b-a)/864e5)===6)return{t:'Diese Phase entspricht genau einer Woche. Die Wochenansicht zeigt dasselbe.',ig:true};
+  if(ka===y+'-01-01'&&kb===y+'-12-31')return{t:'Diese Phase entspricht genau einem Jahr. Die Jahresansicht zeigt dasselbe.',ig:true};
+  if((db.semester||[]).some(x=>x.art==='Semester'&&x.beginn===ka&&x.ende===kb))return{t:'Diese Phase entspricht genau einem vorhandenen Semester. Die Semesteransicht zeigt dasselbe.',ig:true};
+  return null;
 }
 function anwenden(){
   const main=document.querySelector('main');
@@ -93,9 +95,10 @@ function anwenden(){
   const evs=C.events(db),m=b.dataset.cm;
   if(m==='semester')alt.insertAdjacentHTML('beforebegin',semester(r.a,r.b,evs)+'<h2>Alle Termine im Semester</h2>');
   else if(m[0]==='e'){
-    const w=warnung(r.a,r.b),ok=sessionStorage.getItem('ag-ok-'+tb.textContent)==='1';
-    if(w&&!ok)alt.insertAdjacentHTML('beforebegin','<div class="ag-warn" role="alert"><span>\u26a0 '+esc(w)+'</span><button type="button" data-warnx="'+esc(tb.textContent)+'">Ignorieren und anzeigen</button></div>');
-    else alt.insertAdjacentHTML('beforebegin',semester(r.a,r.b,evs)+'<h2>Alle Termine in dieser Phase</h2>');
+    const w=warnung(r.a,r.b,db),ok=sessionStorage.getItem('ag-ok-'+tb.textContent)==='1';
+    const lang=(r.b-r.a)/864e5>366?'<p>Diese Phase ist l\u00e4nger als ein Jahr, die Ansicht wird lang.</p>':'';
+    if(w&&!ok)alt.insertAdjacentHTML('beforebegin','<div class="ag-warn" role="alert"><span>\u26a0 '+esc(w.t)+'</span>'+(w.ig?'<button type="button" data-warnx="'+esc(tb.textContent)+'">Ignorieren und anzeigen</button>':'')+'</div>');
+    else alt.insertAdjacentHTML('beforebegin',lang+semester(r.a,r.b,evs)+'<h2>Alle Termine in dieser Phase</h2>');
   }
   else{
     const tl=m==='tag'?[r.a]:[...Array(7).keys()].map(i=>new Date(r.a.getFullYear(),r.a.getMonth(),r.a.getDate()+i));
