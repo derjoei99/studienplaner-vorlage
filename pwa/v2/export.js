@@ -27,10 +27,22 @@ function laden(){
 function importieren(f){
   var r=new FileReader();
   r.onload=function(){
-    var o;
+    var o,d,ersetzen=true;
     try{o=JSON.parse(r.result)}catch(e){alert('Die Datei ist nicht lesbar.');return}
-    var d=o&&o.app==='studienplaner-v2'&&o.daten;
-    if(!d||typeof d!=='object'||!d['planer-db']){alert('Das ist keine Export-Datei dieser App.');return}
+    if(o&&o.version===1&&o.daten&&typeof o.daten==='object'&&!o.app){
+      ersetzen=false;d={};
+      Object.keys(o.daten).forEach(function(k){
+        if(!eigen(k))return;
+        var v=o.daten[k];
+        try{d[k]=JSON.parse(v)}catch(e){d[k]=v}
+      });
+      if(Array.isArray(o.profile))d['sp2-profile']=o.profile;
+      if(o.aktiv)d['sp2-aktiv']=o.aktiv;
+    }else{
+      d=o&&o.app==='studienplaner-v2'&&o.daten;
+      if(d&&!d['planer-db'])d=null;
+    }
+    if(!d||typeof d!=='object'||!Object.keys(d).length){alert('Das ist keine Sicherung dieser App.');return}
     var keys=Object.keys(d);
     var ok=keys.every(function(k){
       if(!eigen(k))return false;
@@ -39,12 +51,17 @@ function importieren(f){
     });
     if(!ok){alert('Die Datei enth\u00e4lt unerwartete oder unvollst\u00e4ndige Daten. Es wurde nichts ge\u00e4ndert.');return}
     var tag=String(o.exportiert||'').slice(0,10)||'unbekannt';
-    if(!confirm('Alle Daten dieser App durch die Datei ersetzen ('+keys.length+' Datens\u00e4tze, exportiert am '+tag+')? Die bisherigen Daten werden vorher als Sicherung im Browser abgelegt.'))return;
+    var frage=ersetzen
+      ?'Alle Daten dieser App durch die Datei ersetzen ('+keys.length+' Datens\u00e4tze, exportiert am '+tag+')? Die bisherigen Daten werden vorher als Sicherung im Browser abgelegt.'
+      :'\u00c4ltere Sicherung einspielen ('+keys.length+' Datens\u00e4tze)? Vorhandene Daten werden nur dort \u00fcberschrieben, wo die Datei Daten enth\u00e4lt. Die bisherigen Daten werden vorher als Sicherung im Browser abgelegt.';
+    if(!confirm(frage))return;
     try{
       localStorage.setItem('bak-sp2-vor-import',JSON.stringify({am:new Date().toISOString(),daten:sammeln()}));
-      var alt=[];
-      for(var i=0;i<localStorage.length;i++){if(eigen(localStorage.key(i)))alt.push(localStorage.key(i))}
-      alt.forEach(function(k){localStorage.removeItem(k)});
+      if(ersetzen){
+        var vorher=[];
+        for(var i=0;i<localStorage.length;i++){if(eigen(localStorage.key(i)))vorher.push(localStorage.key(i))}
+        vorher.forEach(function(k){localStorage.removeItem(k)});
+      }
       keys.forEach(function(k){localStorage.setItem(k,typeof d[k]==='string'?d[k]:JSON.stringify(d[k]))});
     }catch(e){alert('Speichern nicht m\u00f6glich: '+e.message);return}
     location.reload();
