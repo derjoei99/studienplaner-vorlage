@@ -1,7 +1,7 @@
 (function(){
 var m=document.querySelector('main'),cur=0;
 var st=document.createElement('style');
-st.textContent='.tnav{display:flex;align-items:center;justify-content:space-between;margin:2px 0}.tnav span{font-size:.9rem;font-weight:600;color:var(--acc,#217346)}.tnav button{width:56px;min-height:36px;font-weight:700;color:var(--acc,#217346)}td.tt{white-space:normal;width:46vw;min-width:46vw;max-width:46vw;overflow-wrap:anywhere;line-height:1.25}';
+st.textContent='.tnav{display:flex;align-items:center;justify-content:space-between;margin:2px 0}.tnav span{font-size:.9rem;font-weight:600;color:var(--acc,#217346)}.tnav button{width:56px;min-height:36px;font-weight:700;color:var(--acc,#217346)}.scroll table{min-width:0}td.tt{white-space:normal;max-width:46vw;overflow-wrap:anywhere;line-height:1.25}';
 document.head.appendChild(st);
 function names(t){return [].slice.call(t.rows[0].cells).map(function(c){return c.textContent.trim()})}
 function wechsel(ths){

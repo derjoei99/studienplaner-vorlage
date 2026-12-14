@@ -1,8 +1,14 @@
 // Aussehen: Hell/Dunkel-Schalter, Farbe (Rot/Gruen/Blau), Hintergrund-Toenung und Kontrast per Regler.
 // Rueckgaengig machen: die Zeile mit theme.js in index.html entfernen.
 (function(){
-var K='sp2-theme',D={d:0,r:33,g:115,b:70,i:0,k:0},R=document.documentElement;
-function load(){var t=Object.assign({},D),s;try{s=JSON.parse(localStorage.getItem(K)||'{}')}catch(e){s={}}['d','r','g','b','i','k'].forEach(function(k){if(typeof s[k]==='number')t[k]=s[k]});return t}
+var K='sp2-theme',D={d:0,r:33,g:115,b:70,i:0,k:0},DN=[110,190,140],R=document.documentElement;
+var md=function(x){return x.d>=50?'n':'h'};
+function load(){var t=Object.assign({},D),s;try{s=JSON.parse(localStorage.getItem(K)||'{}')}catch(e){s={}}['d','r','g','b','i','k'].forEach(function(k){if(typeof s[k]==='number')t[k]=s[k]});
+  var m=md(t),ok=s.c&&s.c.h&&s.c.n;
+  t.c=ok?s.c:{h:[D.r,D.g,D.b],n:DN.slice()};
+  if(!ok)t.c[m]=[t.r,t.g,t.b];
+  t.r=t.c[m][0];t.g=t.c[m][1];t.b=t.c[m][2];
+  return t}
 function save(t){try{localStorage.setItem(K,JSON.stringify(t))}catch(e){}}
 function rgb(h,s,l){s/=100;l/=100;var a=s*Math.min(l,1-l);function f(n){var k=(n+h/30)%12;return l-a*Math.max(-1,Math.min(k-3,9-k,1))}return[f(0),f(8),f(4)]}
 function hsl(r,g,b){r/=255;g/=255;b/=255;var mx=Math.max(r,g,b),mn=Math.min(r,g,b),l=(mx+mn)/2,d=mx-mn,h=0,s=0;if(d>0){s=d/(1-Math.abs(2*l-1));h=mx===r?((g-b)/d+6)%6:mx===g?(b-r)/d+2:(r-g)/d+4;h*=60}return[h,s*100,l*100]}
@@ -41,18 +47,19 @@ function ui(){return '<div id="th"><h2>Aussehen</h2>'
  +sl('t-r','Rot',255,T.r,'linear-gradient(90deg,#000,#f00)','Rotanteil der Farbe von 0 bis 255')
  +sl('t-g','Gr\u00fcn',255,T.g,'linear-gradient(90deg,#000,#0f0)','Gr\u00fcnanteil der Farbe von 0 bis 255')
  +sl('t-b','Blau',255,T.b,'linear-gradient(90deg,#000,#00f)','Blauanteil der Farbe von 0 bis 255')
- +'<div id="t-s" aria-hidden="true" style="height:24px;border-radius:12px;border:1px solid var(--bd);margin:2px 0 8px"></div>'
+ +'<p id="t-m"></p><div id="t-s" aria-hidden="true" style="height:24px;border-radius:12px;border:1px solid var(--bd);margin:2px 0 8px"></div>'
  +sl('t-i','Hintergrund-T\u00f6nung',100,T.i,'','St\u00e4rke der Farbt\u00f6nung des Hintergrunds')
  +sl('t-k','Kontrast',100,T.k,'','Kontrast zwischen Text und Hintergrund')
  +'<p id="t-q" aria-live="polite"></p><button id="t-x">Zur\u00fccksetzen</button></div>'}
 function sw(){var w=document.getElementById('t-w');if(!w)return;var dk=T.d>=50;w.setAttribute('aria-checked',String(dk));w.textContent=dk?'\uD83C\uDF19 Modus: Dunkel':'\uD83E\uDD14 Modus: Hell'}
-function show(r){sw();var p=document.getElementById('t-q'),s=document.getElementById('t-s');if(p)p.textContent='Text/Hintergrund: '+r.toFixed(1)+':1'+(r>=7?' (sehr gut)':r>=4.5?' (gut)':' (zu niedrig)');if(s)s.style.background='rgb('+T.r+','+T.g+','+T.b+')'}
+function show(r){sw();var p=document.getElementById('t-q'),s=document.getElementById('t-s');if(p)p.textContent='Text/Hintergrund: '+r.toFixed(1)+':1'+(r>=7?' (sehr gut)':r>=4.5?' (gut)':' (zu niedrig)');if(s)s.style.background='rgb('+T.r+','+T.g+','+T.b+')';var mm=document.getElementById('t-m');if(mm)mm.textContent='Die Farbe gilt f\u00fcr den '+(T.d>=50?'Dunkelmodus':'Hellmodus')+'. Der andere Modus hat seine eigene Farbe.'}
 var KS=['d','r','g','b','i','k'];
 function bind(){
-  var f=function(){T={};KS.forEach(function(k){T[k]=+document.getElementById('t-'+k).value});save(T);show(apply(T))};
+  var syn=function(){KS.forEach(function(k){document.getElementById('t-'+k).value=T[k]})};
+  var f=function(){var c=T.c,pm=md(T);T={};KS.forEach(function(k){T[k]=+document.getElementById('t-'+k).value});T.c=c;var nm=md(T);if(nm!==pm){T.r=c[nm][0];T.g=c[nm][1];T.b=c[nm][2];syn()}else c[nm]=[T.r,T.g,T.b];save(T);show(apply(T))};
   KS.forEach(function(k){document.getElementById('t-'+k).addEventListener('input',f)});
-  document.getElementById('t-x').addEventListener('click',function(){T=Object.assign({},D);save(T);KS.forEach(function(k){document.getElementById('t-'+k).value=T[k]});show(apply(T))});
-  document.getElementById('t-w').addEventListener('click',function(){T.d=T.d>=50?0:100;document.getElementById('t-d').value=T.d;save(T);show(apply(T))});
+  document.getElementById('t-x').addEventListener('click',function(){T=Object.assign({},D);T.c={h:[D.r,D.g,D.b],n:DN.slice()};save(T);KS.forEach(function(k){document.getElementById('t-'+k).value=T[k]});show(apply(T))});
+  document.getElementById('t-w').addEventListener('click',function(){var pm=md(T);T.c[pm]=[T.r,T.g,T.b];T.d=T.d>=50?0:100;var nm=md(T);T.r=T.c[nm][0];T.g=T.c[nm][1];T.b=T.c[nm][2];syn();save(T);show(apply(T))});
   show(apply(T));
 }
 document.addEventListener('DOMContentLoaded',function(){

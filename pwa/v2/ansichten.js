@@ -96,6 +96,7 @@ function anwenden(){
   if(m==='semester')alt.insertAdjacentHTML('beforebegin',semester(r.a,r.b,evs)+'<h2>Alle Termine im Semester</h2>');
   else if(m[0]==='e'){
     const w=warnung(r.a,r.b,db),ok=sessionStorage.getItem('ag-ok-'+tb.textContent)==='1';
+    if(!main.querySelector('[data-ekill]'))cn.insertAdjacentHTML('afterend','<p><button type="button" data-ekill="'+esc(m)+'">\ud83d\uddd1 Phase l\u00f6schen</button></p>');
     const lang=(r.b-r.a)/864e5>366?'<p>Diese Phase ist l\u00e4nger als ein Jahr, die Ansicht wird lang.</p>':'';
     if(w&&!ok)alt.insertAdjacentHTML('beforebegin','<div class="ag-warn" role="alert"><span>\u26a0 '+esc(w.t)+'</span>'+(w.ig?'<button type="button" data-warnx="'+esc(tb.textContent)+'">Ignorieren und anzeigen</button>':'')+'</div>');
     else alt.insertAdjacentHTML('beforebegin',lang+semester(r.a,r.b,evs)+'<h2>Alle Termine in dieser Phase</h2>');
@@ -112,6 +113,14 @@ document.addEventListener('click',ev=>{
   sessionStorage.setItem('ag-ok-'+x.getAttribute('data-warnx'),'1');
   const w=x.closest('.ag-warn');if(w)w.remove();
   anwenden();
+});
+document.addEventListener('click',ev=>{
+  const x=ev.target.closest('[data-ekill]');
+  if(!x)return;
+  const i=Number(x.getAttribute('data-ekill').slice(1)),k='sp2-eigene'+aktiv().id;
+  let l=[];try{l=JSON.parse(localStorage.getItem(k)||'[]')}catch(e){}
+  if(!l[i]||!confirm('Phase "'+l[i].n+'" l\u00f6schen? Die Termine bleiben erhalten.'))return;
+  l.splice(i,1);localStorage.setItem(k,JSON.stringify(l));location.reload();
 });
 const KEY=()=>aktiv().id==='p0'?'planer-db':'sp2-db-'+aktiv().id;
 function finde(db,id){
