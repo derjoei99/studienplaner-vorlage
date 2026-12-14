@@ -1,0 +1,101 @@
+// Zusatz: eigene Tabs (Bausteine per Ziehen anordnen), Notizen als Tab, "+" in der unteren Leiste.
+// Rueckgaengig machen: die Zeile mit tabs.js in index.html entfernen.
+import*as C from '../core.js';
+const SP=window.SP;
+const BASIS=SP.SEITEN.length;
+const esc=SP.esc;
+const KEY=()=>'sp2-eigene-tabs-'+SP.prof().id;
+const TYPEN=[['notiz','Notizblock'],['heute','Heute'],['termine','Alle Termine'],['erledigungen','Erledigungen'],['kalender','Kalender'],['fortschritt','Fortschritt'],['fristen','Fristen']];
+const PAPIER=[['liniert','Liniert'],['kariert','Kariert'],['punktiert','Punktiert'],['blanko','Blanko']];
+const STAND=()=>({id:'notizen',name:'Notizen',icon:'📝',fix:true,blocks:[{id:'b0',typ:'notiz',papier:'liniert',text:''}]});
+let edit='';
+function lade(){
+  let l=null;try{l=JSON.parse(localStorage.getItem(KEY())||'null')}catch(e){}
+  if(!Array.isArray(l))l=[];
+  if(!l.some(t=>t.id==='notizen'))l.unshift(STAND());
+  return l;
+}
+const sichern=l=>localStorage.setItem(KEY(),JSON.stringify(l));
+const holen=(l,id)=>l.find(t=>t.id===id);
+const aktuell=()=>{const k=SP.SEITEN[SP.seite];return k&&k[0].indexOf('t_')===0?k[0].slice(2):''};
+function baustein(b,t){
+  if(b.typ==='notiz')return `<div class="nbl"><select data-npap="${esc(b.id)}" aria-label="Papier">${PAPIER.map(([k,n])=>`<option value="${k}"${k===b.papier?' selected':''}>${n}</option>`).join('')}</select><textarea data-ntx="${esc(b.id)}" class="${esc(b.papier)}" aria-label="Notiz" placeholder="Notizen ...">${esc(b.text)}</textarea></div>`;
+  try{return SP.P[b.typ]()}catch(e){return '<p>Fehler: '+esc(e.message)+'</p>'}
+}
+function seitenHtml(id){
+  const l=lade(),t=holen(l,id);
+  if(!t)return '<p>Tab nicht gefunden.</p>';
+  const ed=edit===id,lab=k=>(TYPEN.find(x=>x[0]===k)||[k,k])[1];
+  const frei=TYPEN.filter(([k])=>k==='notiz'||!t.blocks.some(b=>b.typ===k));
+  const kopf=`<h2>${esc(t.icon||'')} ${esc(t.name)}</h2><div class="tb"><button data-tbe="${esc(id)}" class="${ed?'a':''}">${ed?'Fertig':'Bearbeiten'}</button>${ed?`<button data-tren="${esc(id)}">Umbenennen</button>${t.fix?'':`<button data-tdel="${esc(id)}">Tab löschen</button>`}`:''}</div>`;
+  const pal=ed?`<div class="tb pal"><span>Baustein hinzufügen:</span>${frei.map(([k,n])=>`<button data-badd="${k}" data-tid="${esc(id)}">+ ${n}</button>`).join('')}</div>`:'';
+  const inh=t.blocks.map(b=>`<section class="blk${ed?' ed':''}" data-bid="${esc(b.id)}">${ed?`<div class="bk"><span class="bh" aria-label="Zum Verschieben ziehen" role="button">☰</span><b>${esc(lab(b.typ))}</b><button data-bdel="${esc(b.id)}" data-tid="${esc(id)}" aria-label="Baustein entfernen">✕</button></div>`:''}${baustein(b,t)}</section>`).join('');
+  return kopf+pal+(inh||'<p>Noch leer. Tippe auf „Bearbeiten“ und füge Bausteine hinzu.</p>');
+}
+const FR=['Abgabe','Pr\u00fcfung','M\u00fcndliche Pr\u00fcfung','Pr\u00e4sentation'];
+function homeHtml(){
+  let db=null;
+  try{db=JSON.parse(localStorage.getItem(SP.prof().id==='p0'?'planer-db':'sp2-db-'+SP.prof().id)||'null')}catch(e){}
+  const jetzt=new Date(),t=C.iso(jetzt);
+  let info='<p>Noch keine Daten geladen.</p>';
+  if(db){
+    db.ereignis=db.ereignis||[];db.erledigung=db.erledigung||[];
+    const evs=C.events(db),n=C.naechster(evs,jetzt);
+    const heute=evs.filter(e=>e.datum===t&&e.art!=='Planung').length;
+    const offen=evs.filter(e=>e.art==='Planung'&&e.status_eingabe!=='erledigt').length;
+    const fr=evs.filter(e=>FR.includes(e.art)&&!['erledigt','abgesagt'].includes(e.status_eingabe)&&e.datum>=t).slice(0,3);
+    info=`<div class="hs"><div><b>${heute}</b><span>Termine heute</span></div><div><b>${offen}</b><span>offene Aufgaben</span></div></div><p>N\u00e4chster Termin: ${n?esc(n.datum)+' '+esc(n.von)+' '+esc(n.titel):'keiner'}</p>${fr.length?'<h2>N\u00e4chste Fristen</h2><ul>'+fr.map(e=>'<li>'+esc(e.datum)+': '+esc(e.titel)+'</li>').join('')+'</ul>':''}`;
+  }
+  const kach=SP.SEITEN.map((s,i)=>s[0]==='home'?'':`<button class="hk" data-g="${i}"><span>${s[2]||''}</span>${esc(s[1]||'Fortschritt')}</button>`).join('');
+  return `<h2>\ud83c\udfe0 ${esc(new Intl.DateTimeFormat('de-AT',{dateStyle:'full'}).format(jetzt))}</h2>${info}<h2>Bereiche</h2><div class="hg">${kach}<button class="hk" data-newtab="1"><span>+</span>Neuer Tab</button></div>`;
+}
+SP.vorRender=()=>{
+  const l=lade();
+  SP.SEITEN.length=BASIS;
+  SP.SEITEN.push(['home','Home','\ud83c\udfe0']);SP.P.home=homeHtml;
+  l.forEach(t=>{const k='t_'+t.id;SP.SEITEN.push([k,t.name,t.icon||'📄']);SP.P[k]=()=>seitenHtml(t.id)});
+  if(SP.seite>=SP.SEITEN.length)SP.seite=SP.SEITEN.length-1;
+};
+document.head.insertAdjacentHTML('beforeend','<style>header h1{cursor:pointer}.hs{display:flex;gap:10px;margin:8px 0}.hs div{flex:1;border:1px solid var(--accbd,#a9d08e);background:var(--accbg,#e2efda);color:var(--ink,#1b1b1b);border-radius:10px;padding:8px;text-align:center}.hs b{display:block;font-size:1.6rem;color:var(--acc,#217346)}.hs span{font-size:.8rem}.hg{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:8px}.hk{min-height:72px;border-radius:12px;font-size:.9rem}.hk span{display:block;font-size:1.5rem}footer{gap:4px;padding:4px 8px calc(4px + env(safe-area-inset-bottom))}footer>button{width:40px;min-height:44px;padding:0}footer>button:disabled{opacity:.3}#lab{display:none}#mid{min-width:0}#dots{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none}#dots::-webkit-scrollbar{display:none}.ft{flex:none;width:auto;min-height:44px;min-width:44px;padding:2px 8px;border-radius:12px;font-size:1.05rem;font-weight:400;line-height:1.1}.ft span{display:block;font-size:.6rem;max-width:64px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.ft.a{background:var(--accbg,#e2efda);border-color:var(--acc,#217346);color:var(--acc,#217346);font-weight:700}#tplus{font-size:1.4rem;color:var(--acc,#217346)}.tb{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:6px 0}.tb button{min-height:34px;padding:2px 12px;border-radius:17px}.tb button.a{background:var(--acc,#217346);color:var(--onacc,#fff);border-color:var(--acc,#217346)}.blk{margin:10px 0}.blk.ed{border:2px dashed var(--accbd,#a9d08e);border-radius:10px;padding:6px}.blk.drag{opacity:.55;outline:2px solid var(--acc,#217346)}.bk{display:flex;align-items:center;gap:8px;margin-bottom:4px}.bk b{flex:1}.bk button{min-height:32px;padding:0 10px}.bh{display:inline-grid;place-items:center;width:44px;height:36px;font-size:1.3rem;border:1px solid var(--bd,#bbb);border-radius:8px;touch-action:none;cursor:grab;user-select:none}.nbl{display:flex;flex-direction:column;gap:6px}.nbl select{align-self:flex-start;min-height:34px}.nbl textarea{width:100%;min-height:45vh;resize:vertical;border:1px solid var(--bd,#bbb);border-radius:8px;padding:0 10px;font:16px/28px Calibri,Roboto,Arial,sans-serif;color:var(--ink,#1b1b1b);background-color:var(--bg,#fff);background-attachment:local}.nbl textarea.liniert{background-image:repeating-linear-gradient(to bottom,transparent 0 27px,rgba(90,130,200,.45) 27px 28px)}.nbl textarea.kariert{background-image:linear-gradient(to right,rgba(90,130,200,.45) 1px,transparent 1px),repeating-linear-gradient(to bottom,transparent 0 27px,rgba(90,130,200,.45) 27px 28px);background-size:28px 100%,100% 100%}.nbl textarea.punktiert{background-image:radial-gradient(circle,rgba(90,130,200,.8) 1.3px,transparent 1.6px);background-size:28px 28px;background-position:14px 14px}</style>');
+document.addEventListener('click',ev=>{
+  const g=s=>ev.target.closest(s);let x;
+  if(g('header h1')){SP.go(SP.SEITEN.findIndex(s=>s[0]==='home'));return}
+  if(g('#tplus,[data-newtab]')){
+    const n=prompt('Name des neuen Tabs');if(!n||!n.trim())return;
+    const l=lade(),id='c'+Date.now();l.push({id,name:n.trim().slice(0,20),icon:'📄',blocks:[]});sichern(l);edit=id;
+    SP.vorRender();SP.go(SP.SEITEN.findIndex(s=>s[0]==='t_'+id));return;
+  }
+  if(x=g('[data-tbe]')){const id=x.getAttribute('data-tbe');edit=edit===id?'':id;SP.render();return}
+  if(x=g('[data-tren]')){const l=lade(),t=holen(l,x.getAttribute('data-tren')),n=t&&prompt('Neuer Name',t.name);if(n&&n.trim()){t.name=n.trim().slice(0,20);sichern(l);SP.render()}return}
+  if(x=g('[data-tdel]')){const l=lade(),id=x.getAttribute('data-tdel'),t=holen(l,id);if(t&&confirm('Tab "'+t.name+'" mit Inhalt löschen?')){sichern(l.filter(y=>y.id!==id));edit='';SP.vorRender();SP.go(0)}return}
+  if(x=g('[data-badd]')){const l=lade(),t=holen(l,x.getAttribute('data-tid'));if(t){t.blocks.push({id:'b'+Date.now(),typ:x.getAttribute('data-badd'),papier:'liniert',text:''});sichern(l);SP.render()}return}
+  if(x=g('[data-bdel]')){const l=lade(),t=holen(l,x.getAttribute('data-tid')),id=x.getAttribute('data-bdel'),b=t&&t.blocks.find(y=>y.id===id);
+    if(b&&(b.typ!=='notiz'||!b.text||confirm('Notizblock mit Inhalt entfernen?'))){t.blocks=t.blocks.filter(y=>y.id!==id);sichern(l);SP.render()}return}
+});
+document.addEventListener('change',ev=>{
+  const p=ev.target.getAttribute&&ev.target.getAttribute('data-npap');if(!p)return;
+  const l=lade(),t=holen(l,aktuell()),b=t&&t.blocks.find(y=>y.id===p);
+  if(b){b.papier=ev.target.value;sichern(l);const ta=document.querySelector('[data-ntx="'+p+'"]');if(ta)ta.className=b.papier}
+});
+document.addEventListener('input',ev=>{
+  const p=ev.target.getAttribute&&ev.target.getAttribute('data-ntx');if(!p)return;
+  const l=lade(),t=holen(l,aktuell()),b=t&&t.blocks.find(y=>y.id===p);
+  if(b){b.text=ev.target.value;sichern(l)}
+});
+document.addEventListener('pointerdown',ev=>{
+  const h=ev.target.closest('.bh');if(!h)return;
+  const b=h.closest('.blk'),host=b.parentNode;
+  b.classList.add('drag');ev.preventDefault();
+  const mv=e=>{
+    const el=document.elementFromPoint(e.clientX,e.clientY),o=el&&el.closest('.blk');
+    if(o&&o!==b&&o.parentNode===host){const r=o.getBoundingClientRect();host.insertBefore(b,e.clientY<r.top+r.height/2?o:o.nextSibling)}
+  };
+  const up=()=>{
+    document.removeEventListener('pointermove',mv);document.removeEventListener('pointerup',up);document.removeEventListener('pointercancel',up);
+    b.classList.remove('drag');
+    const l=lade(),t=holen(l,aktuell());
+    if(t){const ids=[...host.querySelectorAll('.blk')].map(y=>y.getAttribute('data-bid'));t.blocks.sort((p,q)=>ids.indexOf(p.id)-ids.indexOf(q.id));sichern(l)}
+  };
+  document.addEventListener('pointermove',mv);document.addEventListener('pointerup',up);document.addEventListener('pointercancel',up);
+});
+SP.render();

@@ -76,21 +76,40 @@ function semester(a,b,evs){
   }
   return `<div class="ag-sem">${h}</div>`;
 }
+function warnung(a,b){
+  if(b<a)return 'Das Ende liegt vor dem Beginn.';
+  const mo=a.getDate()===1&&b.getFullYear()===a.getFullYear()&&b.getMonth()===a.getMonth()&&b.getDate()===new Date(b.getFullYear(),b.getMonth()+1,0).getDate();
+  if(mo)return 'Diese Phase entspricht genau einem Monat. Die Monatsansicht zeigt dasselbe.';
+  if((b-a)/864e5>366)return 'Diese Phase ist l\u00e4nger als ein Jahr. Die Ansicht wird sehr lang.';
+  return '';
+}
 function anwenden(){
   const main=document.querySelector('main');
-  if(!main||main.querySelector('.ag-w,.ag-sem'))return;
+  if(!main||main.querySelector('.ag-w,.ag-sem,.ag-warn'))return;
   const b=main.querySelector('.seg [data-cm].a'),cn=main.querySelector('.cn'),tb=cn&&cn.querySelector('b');
-  if(!b||!tb||!['tag','woche','semester'].includes(b.dataset.cm))return;
+  if(!b||!tb||!(['tag','woche','semester'].includes(b.dataset.cm)||/^e\d+$/.test(b.dataset.cm)))return;
   const r=tage(tb.textContent),db=laden(),alt=cn.nextElementSibling;
   if(!r||!db||!alt)return;
   const evs=C.events(db),m=b.dataset.cm;
   if(m==='semester')alt.insertAdjacentHTML('beforebegin',semester(r.a,r.b,evs)+'<h2>Alle Termine im Semester</h2>');
+  else if(m[0]==='e'){
+    const w=warnung(r.a,r.b),ok=sessionStorage.getItem('ag-ok-'+tb.textContent)==='1';
+    if(w&&!ok)alt.insertAdjacentHTML('beforebegin','<div class="ag-warn" role="alert"><span>\u26a0 '+esc(w)+'</span><button type="button" data-warnx="'+esc(tb.textContent)+'">Ignorieren und anzeigen</button></div>');
+    else alt.insertAdjacentHTML('beforebegin',semester(r.a,r.b,evs)+'<h2>Alle Termine in dieser Phase</h2>');
+  }
   else{
     const tl=m==='tag'?[r.a]:[...Array(7).keys()].map(i=>new Date(r.a.getFullYear(),r.a.getMonth(),r.a.getDate()+i));
     alt.outerHTML=zeitleiste(tl,evs,db,m==='tag');
   }
 }
-document.head.insertAdjacentHTML('beforeend','<style>.ag-w{overflow:auto;border:1px solid var(--bd,#a6a6a6);border-radius:8px;margin:6px 0}.ag-r{display:grid}.ag-k{padding:4px;text-align:center;font-weight:600;background:var(--th,#d9d9d9);border-left:1px solid var(--bd,#a6a6a6)}.ag-k.h{background:#FFF2CC;color:#1b1b1b}.ag-gz{border-bottom:1px solid var(--bd,#a6a6a6)}.ag-l,.ag-std{font-size:.7rem;color:var(--ink,#1b1b1b);opacity:.7}.ag-l{padding:4px 2px}.ag-gc{border-left:1px solid var(--line,#ddd);padding:2px;min-height:28px}.ag-g{font-size:.8rem;padding:2px 4px;margin:1px 0;border-radius:4px;background:var(--accbg,#e2efda)}.ag-g input,.ag-b input{width:18px;height:18px;min-height:0;padding:0;vertical-align:middle}.ag-std{position:relative}.ag-std span{position:absolute;right:4px;transform:translateY(-50%)}.ag-std span:first-child{transform:none}.ag-c{position:relative;border-left:1px solid var(--line,#ddd);background-image:repeating-linear-gradient(to bottom,var(--line,#ddd) 0 1px,transparent 1px 48px)}.ag-c.h{background-color:rgba(255,192,0,.08)}.ag-b{position:absolute;overflow:hidden;font-size:.78rem;line-height:1.2;padding:2px 4px;border-radius:4px;border-left:4px solid var(--acc,#217346);background:var(--accbg,#e2efda);color:var(--ink,#1b1b1b)}.ag-b.erl{opacity:.55}.ag-b.abg,.ag-g.abg{text-decoration:line-through;background:#FFC7CE;color:#5a0000}.ag-jetzt{position:absolute;left:0;right:0;height:2px;background:#C00000;z-index:1}.ag-sem{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px;margin:6px 0}.ag-m b{display:block;color:var(--acc,#217346);margin-bottom:2px}.ag-mg{display:grid;grid-template-columns:repeat(7,1fr);gap:2px;text-align:center}.ag-n{font-size:.7rem;opacity:.7}.ag-t{font-size:.8rem;min-height:30px;border-radius:4px}.ag-t.h{background:#FFF2CC;color:#1b1b1b;border:1px solid #FFC000}.ag-t.aus{opacity:.35}.ag-det{border:1px solid var(--accbd,#a9d08e);background:var(--accbg,#e2efda);color:var(--ink,#1b1b1b);border-radius:10px;padding:8px 10px;margin:6px 0;line-height:1.8}.ag-b,.ag-g{cursor:pointer}.ag-t i{display:inline-block;width:5px;height:5px;border-radius:50%;background:var(--acc,#217346);margin:0 1px}</style>');
+document.head.insertAdjacentHTML('beforeend','<style>.ag-w{overflow:auto;border:1px solid var(--bd,#a6a6a6);border-radius:8px;margin:6px 0}.ag-r{display:grid}.ag-k{padding:4px;text-align:center;font-weight:600;background:var(--th,#d9d9d9);border-left:1px solid var(--bd,#a6a6a6)}.ag-k.h{background:#FFF2CC;color:#1b1b1b}.ag-gz{border-bottom:1px solid var(--bd,#a6a6a6)}.ag-l,.ag-std{font-size:.7rem;color:var(--ink,#1b1b1b);opacity:.7}.ag-l{padding:4px 2px}.ag-gc{border-left:1px solid var(--line,#ddd);padding:2px;min-height:28px}.ag-g{font-size:.8rem;padding:2px 4px;margin:1px 0;border-radius:4px;background:var(--accbg,#e2efda)}.ag-g input,.ag-b input{width:18px;height:18px;min-height:0;padding:0;vertical-align:middle}.ag-std{position:relative}.ag-std span{position:absolute;right:4px;transform:translateY(-50%)}.ag-std span:first-child{transform:none}.ag-c{position:relative;border-left:1px solid var(--line,#ddd);background-image:repeating-linear-gradient(to bottom,var(--line,#ddd) 0 1px,transparent 1px 48px)}.ag-c.h{background-color:rgba(255,192,0,.08)}.ag-b{position:absolute;overflow:hidden;font-size:.78rem;line-height:1.2;padding:2px 4px;border-radius:4px;border-left:4px solid var(--acc,#217346);background:var(--accbg,#e2efda);color:var(--ink,#1b1b1b)}.ag-b.erl{opacity:.55}.ag-b.abg,.ag-g.abg{text-decoration:line-through;background:#FFC7CE;color:#5a0000}.ag-jetzt{position:absolute;left:0;right:0;height:2px;background:#C00000;z-index:1}.ag-sem{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px;margin:6px 0}.ag-m b{display:block;color:var(--acc,#217346);margin-bottom:2px}.ag-mg{display:grid;grid-template-columns:repeat(7,1fr);gap:2px;text-align:center}.ag-n{font-size:.7rem;opacity:.7}.ag-t{font-size:.8rem;min-height:30px;border-radius:4px}.ag-t.h{background:#FFF2CC;color:#1b1b1b;border:1px solid #FFC000}.ag-t.aus{opacity:.35}.ag-warn{display:flex;flex-wrap:wrap;align-items:center;gap:8px;border:1px solid #FFC000;background:#FFF2CC;color:#1b1b1b;border-radius:10px;padding:8px 10px;margin:6px 0}.ag-warn span{flex:1 1 200px}.ag-det{border:1px solid var(--accbd,#a9d08e);background:var(--accbg,#e2efda);color:var(--ink,#1b1b1b);border-radius:10px;padding:8px 10px;margin:6px 0;line-height:1.8}.ag-b,.ag-g{cursor:pointer}.ag-t i{display:inline-block;width:5px;height:5px;border-radius:50%;background:var(--acc,#217346);margin:0 1px}</style>');
+document.addEventListener('click',ev=>{
+  const x=ev.target.closest('[data-warnx]');
+  if(!x)return;
+  sessionStorage.setItem('ag-ok-'+x.getAttribute('data-warnx'),'1');
+  const w=x.closest('.ag-warn');if(w)w.remove();
+  anwenden();
+});
 const KEY=()=>aktiv().id==='p0'?'planer-db':'sp2-db-'+aktiv().id;
 function finde(db,id){
   if(id.charAt(0)==='E'){const i=db.erledigung.findIndex(y=>'E'+y.id===id);if(i>=0)return{e:db.erledigung[i],erl:true}}
