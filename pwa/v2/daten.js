@@ -8,6 +8,26 @@ function key(){var p=prof();return p.id==='p0'?'planer-db':'sp2-db-'+p.id}
 function dbl(){try{return JSON.parse(localStorage.getItem(key())||'null')}catch(e){return null}}
 function erlaubt(k){return k==='planer-db'||k.indexOf('sp2-db-')===0||k.indexOf('sp2-eigene')===0}
 
+// Nach Bearbeiten oder Loeschen auf derselben Seite bleiben statt zurueck auf Home
+var seite0=null;try{seite0=sessionStorage.getItem('sp2-seite');sessionStorage.removeItem('sp2-seite')}catch(e){}
+if(seite0!==null){
+  var versuche=0,warte=setInterval(function(){
+    versuche++;
+    var bereit=window.SP&&window.SP.SEITEN&&window.SP.SEITEN.length>=9&&document.querySelector('#dots .ft');
+    if(bereit||versuche>40){clearInterval(warte);if(window.SP&&window.SP.go)window.SP.go(Number(seite0)||0)}
+  },100);
+}
+
+// Kein Cloud-Abgleich mehr: gespeicherten Zugang loeschen und die Cloud-Zeile aus dem Menue entfernen
+try{localStorage.removeItem('planer-cloud');localStorage.removeItem('sp2-cloud-url')}catch(e){}
+function cloudWeg(){
+  var cu=$('#cu');if(!cu)return;
+  var r=cu.closest('.r');
+  if(r){r.remove();return}
+  ['cu','pw','cl'].forEach(function(id){var x=$('#'+id);if(x)x.remove()});
+}
+new MutationObserver(function(){setTimeout(cloudWeg,50)}).observe($('#ov'),{childList:true});
+
 // Menue: Sicherung speichern und wiederherstellen
 new MutationObserver(function(){
   var m=$('#cm');
@@ -79,6 +99,7 @@ document.addEventListener('click',function(ev){
     e.titel=t.trim();e[feld]=d;if(f.erl)e.datum=d;
   }
   localStorage.setItem(key(),JSON.stringify(db));
+  try{sessionStorage.setItem('sp2-seite',String(window.SP?window.SP.seite:0))}catch(x){}
   location.reload();
 });
 })();
