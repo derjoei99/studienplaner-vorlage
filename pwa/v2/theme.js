@@ -1,10 +1,16 @@
-// Aussehen: Hell/Dunkel-Schalter, Farbe (Rot/Gruen/Blau), Hintergrund-Toenung und Kontrast per Regler.
-// Rueckgaengig machen: die Zeile mit theme.js in index.html entfernen.
+// Aussehen: Farbpaletten, Hell-/Dunkelmodus, dezente Hintergrundtönung und Kontrast.
+// Bestehender Local-Storage-Schlüssel und bisherige Einstellungen bleiben kompatibel.
 (function(){
-var K='sp2-theme',D={d:0,r:33,g:115,b:70,i:0,k:0},DN=[110,190,140],R=document.documentElement;
+var K='sp2-theme',PALETTEN=[
+  {name:'Ozean',rgb:[58,111,143]},
+  {name:'Salbei',rgb:[78,119,99]},
+  {name:'Waldgrün',rgb:[33,115,70]},
+  {name:'Lavendel',rgb:[117,96,143]},
+  {name:'Terrakotta',rgb:[174,96,70]}
+],D={d:0,r:58,g:111,b:143,i:0,k:0},DN=[58,111,143],R=document.documentElement;
 var md=function(x){return x.d>=50?'n':'h'};
 function load(){var t=Object.assign({},D),s;try{s=JSON.parse(localStorage.getItem(K)||'{}')}catch(e){s={}}['d','r','g','b','i','k'].forEach(function(k){if(typeof s[k]==='number')t[k]=s[k]});
-  var m=md(t),ok=s.c&&s.c.h&&s.c.n;
+  var m=md(t),ok=s.c&&Array.isArray(s.c.h)&&Array.isArray(s.c.n)&&s.c.h.length===3&&s.c.n.length===3;
   t.c=ok?s.c:{h:[D.r,D.g,D.b],n:DN.slice()};
   if(!ok)t.c[m]=[t.r,t.g,t.b];
   t.r=t.c[m][0];t.g=t.c[m][1];t.b=t.c[m][2];
@@ -17,9 +23,10 @@ function cr(a,b){var p=lum(a),q=lum(b);return(Math.max(p,q)+0.05)/(Math.min(p,q)
 function cl(v){return Math.max(0,Math.min(100,v))}
 function css(h,s,l){return'hsl('+Math.round(h)+' '+Math.round(s)+'% '+Math.round(l)+'%)'}
 function hex(c){return'#'+c.map(function(v){return('0'+Math.round(v*255).toString(16)).slice(-2)}).join('')}
+function rgbHex(r,g,b){return'#'+[r,g,b].map(function(v){return('0'+Math.round(v).toString(16)).slice(-2)}).join('')}
 function fit(h,s,l,dir,gegen,min){var c=rgb(h,s,l);while(l>0&&l<100&&gegen.some(function(g){return cr(c,g)<min})){l+=dir;c=rgb(h,s,l)}return l}
 function apply(t){
-  var q=hsl(t.r,t.g,t.b),h=q[0],as=q[1],sf=Math.min(1,as/20),ts=t.i*0.6*sf,bl=100-88*t.d/100,sg=bl>50?-1:1;
+  var q=hsl(t.r,t.g,t.b),h=q[0],as=q[1],sf=Math.min(1,as/20),ts=t.i*0.18*sf,bl=100-88*t.d/100,sg=bl>50?-1:1;
   var bg=rgb(h,ts,bl),m=4.5+t.k*0.075;
   var abl=cl(bl+sg*8),acs=ts+20*sf,acb=rgb(h,acs,abl),barl=cl(bl+sg*4),bar=rgb(h,ts,barl);
   var thl=cl(bl+sg*12),th=rgb(h,ts,thl),evl=cl(bl+sg*2),lnl=cl(bl+sg*14);
@@ -34,36 +41,43 @@ function apply(t){
   set('--th',css(h,ts,thl));set('--even',css(h,ts,evl));set('--line',css(h,ts,lnl));set('--bd',css(h,10*sf,bdl));
   R.style.colorScheme=bl<50?'dark':'light';
   var mt=document.querySelector('meta[name=theme-color]');if(mt)mt.content=hex(bg);
-  return cr(rgb(h,is,il),bg);
+  return Math.min(cr(rgb(h,is,il),bg),cr(ac,bg),cr(ac,on==='#fff'?[1,1,1]:[0,0,0]));
 }
 var T=load();apply(T);
 var st=document.createElement('style');
-st.textContent='html .bar{background:var(--line)}html .bar i{background:var(--acc)}html .donut{background:conic-gradient(var(--acc) calc(var(--p)*1%),var(--line) 0)}html .donut b{background:var(--bg)}';
+st.textContent='html .bar{background:var(--line)}html .bar i{background:var(--acc)}html .donut{background:conic-gradient(var(--acc) calc(var(--p)*1%),var(--line) 0)}html .donut b{background:var(--bg)}#th{margin:12px 0 16px}#th h2{margin:10px 0 8px}.th-row{margin:10px 0}.th-title{display:block;font-weight:700;margin-bottom:6px}.th-modes{display:grid;grid-template-columns:1fr 1fr;gap:6px}.th-modes button,.th-preset{min-height:40px;border-radius:10px}.th-modes button[aria-pressed="true"],.th-preset[aria-pressed="true"]{background:var(--accbg);border:2px solid var(--acc);color:var(--ink);font-weight:700}.th-presets{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}.th-preset{display:flex;align-items:center;gap:8px;text-align:left;padding:4px 8px}.th-dot{width:22px;height:22px;flex:none;border-radius:50%;background:var(--sw);border:1px solid rgba(0,0,0,.18)}.th-custom{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:8px}.th-custom input{width:56px!important;height:38px;min-height:38px;padding:3px;margin:0!important}.th-help{font-size:.82rem;line-height:1.4;opacity:.8;margin:5px 0}.th-preview{display:flex;align-items:center;gap:8px;padding:8px;border:1px solid var(--bd);border-radius:10px;margin:8px 0;background:var(--accbg)}.th-preview button{background:var(--acc);color:var(--onacc);border-color:var(--acc);min-height:34px}.th-chip{padding:3px 8px;border-radius:12px;background:var(--bg);color:var(--acc);font-size:.82rem;font-weight:700}.th-slider{margin:10px 0}.th-slider label{display:block;font-weight:600}.th-slider input{width:100%}#t-q{font-size:.82rem;margin:4px 0}#t-m{font-size:.8rem;opacity:.8;margin:4px 0}#t-x{margin-top:4px}';
 document.head.appendChild(st);
-function sl(id,lab,max,val,grad,al){return '<label for="'+id+'">'+lab+'</label><input type="range" id="'+id+'" min="0" max="'+max+'" value="'+val+'"'+(grad?' style="background:'+grad+'"':'')+' aria-label="'+al+'">'}
-function ui(){return '<div id="th"><h2>Aussehen</h2>'
- +'<button id="t-w" type="button" role="switch" aria-checked="false" style="width:100%;text-align:left;margin-bottom:6px"></button>'
- +'<label for="t-d">Hell / Dunkel</label><div style="display:flex;align-items:center;gap:6px"><span aria-hidden="true">\uD83E\uDD14</span><input type="range" id="t-d" min="0" max="100" value="'+T.d+'" style="width:auto;flex:1;margin:0" aria-label="Hell oder dunkel. Links hell, rechts dunkel"><span aria-hidden="true">\uD83C\uDF19</span></div>'
- +sl('t-r','Rot',255,T.r,'linear-gradient(90deg,#000,#f00)','Rotanteil der Farbe von 0 bis 255')
- +sl('t-g','Gr\u00fcn',255,T.g,'linear-gradient(90deg,#000,#0f0)','Gr\u00fcnanteil der Farbe von 0 bis 255')
- +sl('t-b','Blau',255,T.b,'linear-gradient(90deg,#000,#00f)','Blauanteil der Farbe von 0 bis 255')
- +'<p id="t-m"></p><div id="t-s" aria-hidden="true" style="height:24px;border-radius:12px;border:1px solid var(--bd);margin:2px 0 8px"></div>'
- +sl('t-i','Hintergrund-T\u00f6nung',100,T.i,'','St\u00e4rke der Farbt\u00f6nung des Hintergrunds')
- +sl('t-k','Kontrast',100,T.k,'','Kontrast zwischen Text und Hintergrund')
- +'<p id="t-q" aria-live="polite"></p><button id="t-x">Zur\u00fccksetzen</button></div>'}
-function sw(){var w=document.getElementById('t-w');if(!w)return;var dk=T.d>=50;w.setAttribute('aria-checked',String(dk));w.textContent=dk?'\uD83C\uDF19 Modus: Dunkel':'\uD83E\uDD14 Modus: Hell'}
-function show(r){sw();var p=document.getElementById('t-q'),s=document.getElementById('t-s');if(p)p.textContent='Text/Hintergrund: '+r.toFixed(1)+':1'+(r>=7?' (sehr gut)':r>=4.5?' (gut)':' (zu niedrig)');if(s)s.style.background='rgb('+T.r+','+T.g+','+T.b+')';var mm=document.getElementById('t-m');if(mm)mm.textContent='Die Farbe gilt f\u00fcr den '+(T.d>=50?'Dunkelmodus':'Hellmodus')+'. Der andere Modus hat seine eigene Farbe.'}
-var KS=['d','r','g','b','i','k'];
+function sl(id,lab,max,val,al){return '<div class="th-slider"><label for="'+id+'">'+lab+'</label><input type="range" id="'+id+'" min="0" max="'+max+'" value="'+val+'" aria-label="'+al+'"></div>'}
+function ui(){return '<section id="th" aria-labelledby="th-heading"><h2 id="th-heading">Aussehen</h2>'
+ +'<div class="th-row"><span class="th-title">Darstellung</span><div class="th-modes" role="group" aria-label="Darstellung wählen"><button id="t-light" type="button" aria-pressed="false">Hell</button><button id="t-dark" type="button" aria-pressed="false">Dunkel</button></div></div>'
+ +'<div class="th-row"><span class="th-title">Akzentfarbe</span><div class="th-presets" role="group" aria-label="Farbschema wählen">'+PALETTEN.map(function(p){return '<button type="button" class="th-preset" data-palette="'+p.rgb.join(',')+'" aria-pressed="false"><span class="th-dot" style="--sw:'+rgbHex(p.rgb[0],p.rgb[1],p.rgb[2])+'"></span><span>'+p.name+'</span></button>'}).join('')+'</div>'
+ +'<label class="th-custom" for="t-color"><span>Eigene Akzentfarbe</span><input type="color" id="t-color" value="#3a6f8f" aria-label="Eigene Akzentfarbe auswählen"></label></div>'
+ +'<p id="t-m" class="th-help">Die Akzentfarbe bleibt in beiden Modi gleich; Hintergründe und Text werden automatisch angepasst.</p>'
+ +'<div class="th-preview" aria-label="Vorschau"><button type="button">Beispiel</button><span class="th-chip">Ausgewählt</span></div>'
+ +sl('t-i','Hintergrundtönung',100,T.i,'Stärke der dezenten Hintergrundtönung')
+ +'<p class="th-help">Die Farben werden automatisch angepasst, damit Text gut lesbar bleibt.</p>'
+ +sl('t-k','Kontrastreserve',100,T.k,'Zusätzliche Kontrastreserve für Text und Akzentfarbe')
+ +'<p id="t-q" aria-live="polite"></p><button id="t-x" type="button">Zurücksetzen</button></section>'}
+function colorValue(){return rgbHex(T.r,T.g,T.b)}
+function paletteSync(){var c=colorValue().slice(1).toLowerCase();document.querySelectorAll('#th [data-palette]').forEach(function(b){var v=b.dataset.palette.split(',').map(function(x){return Number(x).toString(16).padStart(2,'0')}).join('');b.setAttribute('aria-pressed',String(v===c))});var i=document.getElementById('t-color');if(i)i.value=colorValue()}
+function modeSync(){var d=T.d>=50;var l=document.getElementById('t-light'),n=document.getElementById('t-dark');if(l)l.setAttribute('aria-pressed',String(!d));if(n)n.setAttribute('aria-pressed',String(d))}
+function show(r){modeSync();paletteSync();var p=document.getElementById('t-q');if(p)p.textContent='Lesekontrast: '+r.toFixed(1)+':1'+(r>=7?' (sehr gut)':r>=4.5?' (gut)':' (zu niedrig)')}
+function setColor(c){T.r=c[0];T.g=c[1];T.b=c[2];T.c={h:c.slice(),n:c.slice()};save(T);show(apply(T))}
 function bind(){
-  var syn=function(){KS.forEach(function(k){document.getElementById('t-'+k).value=T[k]})};
-  var f=function(){var c=T.c,pm=md(T);T={};KS.forEach(function(k){T[k]=+document.getElementById('t-'+k).value});T.c=c;var nm=md(T);if(nm!==pm){T.r=c[nm][0];T.g=c[nm][1];T.b=c[nm][2];syn()}else c[nm]=[T.r,T.g,T.b];save(T);show(apply(T))};
-  KS.forEach(function(k){document.getElementById('t-'+k).addEventListener('input',f)});
-  document.getElementById('t-x').addEventListener('click',function(){T=Object.assign({},D);T.c={h:[D.r,D.g,D.b],n:DN.slice()};save(T);KS.forEach(function(k){document.getElementById('t-'+k).value=T[k]});show(apply(T))});
-  document.getElementById('t-w').addEventListener('click',function(){var pm=md(T);T.c[pm]=[T.r,T.g,T.b];T.d=T.d>=50?0:100;var nm=md(T);T.r=T.c[nm][0];T.g=T.c[nm][1];T.b=T.c[nm][2];syn();save(T);show(apply(T))});
+  function sliders(){T.i=+document.getElementById('t-i').value;T.k=+document.getElementById('t-k').value;save(T);show(apply(T))}
+  ['t-i','t-k'].forEach(function(id){document.getElementById(id).addEventListener('input',sliders)});
+  document.getElementById('t-light').addEventListener('click',function(){T.d=0;T.c={h:[T.r,T.g,T.b],n:[T.r,T.g,T.b]};save(T);show(apply(T))});
+  document.getElementById('t-dark').addEventListener('click',function(){T.d=100;T.c={h:[T.r,T.g,T.b],n:[T.r,T.g,T.b]};save(T);show(apply(T))});
+  document.querySelectorAll('#th [data-palette]').forEach(function(b){b.addEventListener('click',function(){setColor(b.dataset.palette.split(',').map(Number))})});
+  document.getElementById('t-color').addEventListener('input',function(){var v=this.value;setColor([parseInt(v.slice(1,3),16),parseInt(v.slice(3,5),16),parseInt(v.slice(5,7),16)])});
+  document.getElementById('t-x').addEventListener('click',function(){T=Object.assign({},D);T.c={h:[D.r,D.g,D.b],n:DN.slice()};document.getElementById('t-i').value=T.i;document.getElementById('t-k').value=T.k;save(T);show(apply(T))});
   show(apply(T));
 }
-document.addEventListener('DOMContentLoaded',function(){
-  var ov=document.getElementById('ov');if(!ov)return;
-  new MutationObserver(function(){var t=ov.querySelector('.tiles');if(t&&!document.getElementById('th')){t.insertAdjacentHTML('afterend',ui());bind()}}).observe(ov,{childList:true});
-});
+var mounted=false;
+function mount(){if(mounted)return;mounted=true;var ov=document.getElementById('ov');if(!ov)return;
+  function update(){var t=ov.querySelector('.tiles');if(t&&!document.getElementById('th')){t.insertAdjacentHTML('afterend',ui());bind()}}
+  new MutationObserver(update).observe(ov,{childList:true,subtree:true});update();
+}
+document.addEventListener('DOMContentLoaded',mount);
+if(document.readyState!=='loading')mount();
 })();

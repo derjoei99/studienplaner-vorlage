@@ -29,7 +29,7 @@ const tbl=evs=>evs.length?`<div class="scroll"><table><tr><th></th><th>Datum</th
 const opt=a=>a.map(x=>`<option>${esc(x)}</option>`).join('');
 const fachOpt=()=>`<option value="">kein Fach</option>${db.fach.map(f=>`<option value="${esc(f.id)}">${esc(f.name)}</option>`).join('')}`;
 const arten=()=>(db.einstellung.listen&&db.einstellung.listen.art)||['Vor Ort','Online','Abgabe','Prüfung','Präsentation'];
-const neuForm=()=>`<details class="neu"><summary>Neuer Eintrag</summary><form id="nf"><input type="date" name="datum" required><input type="time" name="von"><input type="time" name="bis"><select name="fach_id">${fachOpt()}</select><input name="titel" placeholder="Titel" required><select name="art">${opt(arten())}</select><button>Speichern</button></form></details>`;
+const neuForm=(datum='',abbrechen=false)=>`<details class="neu"${abbrechen?' open':''}><summary>Neuer Eintrag</summary><form id="nf"><input type="date" name="datum" value="${esc(datum)}" required><input type="time" name="von"><input type="time" name="bis"><select name="fach_id">${fachOpt()}</select><input name="titel" placeholder="Titel" required><select name="art">${opt(arten())}</select><button>Speichern</button>${abbrechen?'<button type="button" id="kal-cancel">Abbrechen</button>':''}</form></details>`;
 const addT=d=>{const x=new Date(d);return x};
 function zeitr(){const m=cal.m,d=cal.d,y=d.getFullYear(),mo=d.getMonth();
   if(m==='tag')return{a:C.iso(d),b:C.iso(d),t:fmt(C.iso(d))};
@@ -54,11 +54,12 @@ kalender(){const z=zeitr(),m=cal.m,d=cal.d,evs=C.events(db),E=eig();
   const seg=`<div class="seg">${mod.map(([k,t])=>`<button data-cm="${k}" class="${k===m?'a':''}">${esc(t)}</button>`).join('')}<button id="eg">+ Eigene</button></div>`;
   const nav=m[0]==='e'?`<div class="cn"><b>${esc(z.t)}</b></div>`:`<div class="cn"><button id="cp">&lt;</button><b>${esc(z.t)}</b><button id="cn">&gt;</button></div>`;
   const sel=z.a?evs.filter(e=>e.datum>=z.a&&e.datum<=z.b):[];
+  const add=cal.form?neuForm(cal.sel||C.iso(cal.d),true):'<button id="kal-neu" type="button" style="width:100%;min-height:48px;font-weight:700;background:var(--accbg,#e2efda);color:var(--acc,#217346);border:2px solid var(--acc,#217346);border-radius:10px;margin:4px 0 10px">+ Termin</button>';
   let body;
   if(m==='monat')body=grid(d.getFullYear(),d.getMonth(),false,evs)+'<h2>'+(cal.sel?fmt(cal.sel):'Ganzer Monat')+'</h2>'+tbl(cal.sel?sel.filter(e=>e.datum===cal.sel):sel);
   else if(m==='jahr')body=`<div class="jg">${[...Array(12).keys()].map(i=>`<div class="jm"><b data-jm="${i}">${new Intl.DateTimeFormat('de-AT',{month:'long'}).format(new Date(d.getFullYear(),i,1))}</b>${grid(d.getFullYear(),i,true,evs)}</div>`).join('')}</div>`;
   else body=tbl(sel);
-  return `<h2>Kalender</h2>${seg}${nav}${body}`},
+  return `<h2>Kalender</h2>${add}${seg}${nav}${body}`},
 fortschritt(){const fs=C.fortschritt(db,C.events(db),jetzt(),db.einstellung),m=cal.fp||'gesamt',W=wort();
   const sems=db.semester.filter(s=>s.art==='Semester');
   const FF=`<details class="neu"><summary>${W} anlegen</summary><form id="ff"><input name="name" placeholder="Name" required><input name="ects" type="number" min="0" step="0.5" placeholder="ECTS" required><select name="semester_id">${sems.map(s=>`<option value="${esc(s.id)}">${esc(s.name)}</option>`).join('')}</select><button>Speichern</button></form></details>${db.fach.length?`<details class="neu"><summary>Note eintragen</summary><form id="nof"><select name="fach_id">${db.fach.map(f=>`<option value="${esc(f.id)}">${esc(f.name)}</option>`).join('')}</select><input name="note" placeholder="Note, z. B. 2 (leer = löschen)" maxlength="6"><input name="versuch" type="number" min="1" max="9" value="1" aria-label="Versuch"><button>Speichern</button></form></details>`:''}<details class="neu"><summary>Semester / Phase anlegen</summary><form id="sf"><input name="name" placeholder="Name, z. B. 1. Semester" required><input type="date" name="beginn" required><input type="date" name="ende" required><button>Speichern</button></form></details>`;
@@ -81,7 +82,7 @@ fristen(){const j=jetzt(),evs=C.events(db).filter(e=>FR.includes(e.art)&&!['erle
     return `<tr><td>${fmt(e.datum)}</td><td>${esc(e.titel)}</td><td>${f?esc(f.kurzname||f.name):''}</td><td><span class="chip" style="background:${c};color:#fff">${d<0?'überfällig':d===0?'heute':d+' Tage'}</span></td></tr>`}).join('');
   return `<h2>Fristen</h2>${evs.length?`<div class="scroll"><table><tr><th>Datum</th><th>Titel</th><th>Fach</th><th>Countdown</th></tr>${r}</table></div>`:'<p>Keine offenen Fristen.</p>'}`}
 };
-document.head.insertAdjacentHTML('beforeend','<style>.bar{flex:1;height:14px;background:#ddd;border-radius:7px;overflow:hidden}.bar i{display:block;height:100%;background:#217346}.sr{display:flex;align-items:center;gap:8px;margin:6px 0}.sr span:first-child{width:110px}.sr span:last-child{width:90px;text-align:right}.top{display:flex;align-items:center;gap:16px;margin:8px 0}.donut{flex:none;width:112px;height:112px;border-radius:50%;display:grid;place-items:center;background:conic-gradient(#217346 calc(var(--p)*1%),#ddd 0)}.donut b{width:78px;height:78px;border-radius:50%;background:#fff;display:grid;place-items:center;font-size:1.2rem}</style>');
+document.head.insertAdjacentHTML('beforeend','<style>.bar{flex:1;height:14px;background:var(--line,#ddd);border-radius:7px;overflow:hidden}.bar i{display:block;height:100%;background:var(--acc,#217346)}.sr{display:flex;align-items:center;gap:8px;margin:6px 0}.sr span:first-child{width:110px}.sr span:last-child{width:90px;text-align:right}.top{display:flex;align-items:center;gap:16px;margin:8px 0}.donut{flex:none;width:112px;height:112px;border-radius:50%;display:grid;place-items:center;background:conic-gradient(var(--acc,#217346) calc(var(--p)*1%),var(--line,#ddd) 0)}.donut b{width:78px;height:78px;border-radius:50%;background:var(--bg,#fff);display:grid;place-items:center;font-size:1.2rem}</style>');
 function render(){
   if(window.SP&&SP.vorRender)SP.vorRender();
   let h;try{h=P[SEITEN[seite][0]]()}catch(e){h='<p>Fehler: '+esc(e.message)+'</p>'}
@@ -127,6 +128,8 @@ document.addEventListener('click',ev=>{const t=ev.target,g=s=>t.closest(s);let x
     if(e){e.status_eingabe=e.status_eingabe==='erledigt'?'offen':'erledigt';save();render()}return}
   if(x=g('[data-fp]')){cal.fp=x.dataset.fp;render();return}
   if(x=g('[data-cm]')){cal.m=x.dataset.cm;cal.sel='';render();return}
+  if(g('#kal-neu')){cal.form=true;render();return}
+  if(g('#kal-cancel')){cal.form=false;render();return}
   if(g('#eg')){const n=prompt('Name der Ansicht (z. B. Prüfungsphase)'),a=prompt('Beginn (JJJJ-MM-TT)'),b=prompt('Ende (JJJJ-MM-TT)');
     if(n&&!isNaN(Date.parse(a))&&!isNaN(Date.parse(b))){const l=eig();l.push({n,a,b});localStorage.setItem(EIG+prof().id,JSON.stringify(l));cal.m='e'+(l.length-1);render()}return}
   if(g('#cp')||g('#cn')){const s=g('#cp')?-1:1,d=cal.d,m=cal.m;cal.sel='';
@@ -136,7 +139,7 @@ document.addEventListener('click',ev=>{const t=ev.target,g=s=>t.closest(s);let x
 });
 document.addEventListener('change',async ev=>{if(ev.target.id!=='xf'||!ev.target.files[0])return;try{await importiere(ev.target.files[0])}catch(e){$('#cm').textContent='Datei nicht lesbar: '+e.message}});
 document.addEventListener('submit',ev=>{ev.preventDefault();const d=Object.fromEntries(new FormData(ev.target));
-  if(ev.target.id==='nf'){db.ereignis.push({id:'T'+Date.now(),datum:d.datum,von:d.von,bis:d.bis,fach_id:d.fach_id||null,titel:d.titel,art:d.art,status_eingabe:'offen',verschoben_auf:'',quelle:'manuell',notiz:'',serie_id:'',ext_uid:''})}
+  if(ev.target.id==='nf'){db.ereignis.push({id:'T'+Date.now(),datum:d.datum,von:d.von,bis:d.bis,fach_id:d.fach_id||null,titel:d.titel,art:d.art,status_eingabe:'offen',verschoben_auf:'',quelle:'manuell',notiz:'',serie_id:'',ext_uid:''});if(cal.form){cal.form=false;cal.sel=d.datum;cal.d=new Date(d.datum+'T12:00:00')}}
   else if(ev.target.id==='ef'){db.erledigung.push({id:'G'+Date.now(),datum:d.bis,erledigen_bis:d.bis,von:'',bis:'',fach_id:d.fach_id||null,titel:d.titel,status_eingabe:'offen'})}
   else if(ev.target.id==='ff'){db.fach.push({id:'F'+Date.now(),name:d.name,kurzname:d.name.slice(0,8),farbe:'#217346',ects:Number(d.ects)||0,reihenfolge:db.fach.length+1,semester_id:d.semester_id||''})}
   else if(ev.target.id==='sf'){db.semester.push({id:'S'+Date.now(),name:d.name,art:'Semester',beginn:d.beginn,ende:d.ende})}
