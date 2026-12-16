@@ -32,10 +32,11 @@ var DBX={name:'Dropbox',
 function gLoad(){return new Promise(function(res,rej){if(window.google&&google.accounts&&google.accounts.oauth2)return res();
   var s=document.createElement('script');s.src='https://accounts.google.com/gsi/client';s.onload=function(){res()};s.onerror=function(){rej(new Error('Google-Skript nicht ladbar'))};document.head.appendChild(s)})}
 function gTok(leise){return new Promise(function(res,rej){if(gT&&Date.now()<gExp)return res(gT);
+  if(leise){var e=new Error('Google-Zugriff muss erneut freigegeben werden. Tippe auf „Jetzt abgleichen“, um fortzufahren.');e.code='user-action-required';return rej(e)}
   var c=google.accounts.oauth2.initTokenClient({client_id:L.getItem('sync-g-id')||'',scope:'https://www.googleapis.com/auth/drive.appdata',
     callback:function(t){if(t.error)return rej(new Error(t.error));gT=t.access_token;gExp=Date.now()+(t.expires_in-60)*1000;res(gT)},
     error_callback:function(e){rej(new Error((e&&e.type)||'abgebrochen'))}});
-  c.requestAccessToken({prompt:leise?'none':''})})}
+  c.requestAccessToken()})}
 var GD={name:'Google Drive',id:null,
   async init(leise){await gLoad();this.t=await gTok(leise)},
   h(){return{Authorization:'Bearer '+this.t}},
@@ -74,7 +75,8 @@ async function abgleich(auto){var P=anbieter();if(!P){if(!auto){msg='Bitte zuers
     if(confirm('Lokal und in der Cloud gibt es unterschiedliche Daten. Cloud-Stand \u00fcbernehmen? Der lokale Stand wird vorher im Browser gesichert.'))await runter(P,m);
     else if(confirm('Stattdessen den lokalen Stand hochladen? Das \u00fcberschreibt die Cloud-Datei.'))await hoch(P);
     else{msg='Abgebrochen, nichts ge\u00e4ndert.';zeigen()}}
-  catch(e){msg=(auto?'Auto-Sync: ':'Abgleich nicht m\u00f6glich: ')+e.message+(auto&&anbieter()===GD?' (bei Google ggf. im Men\u00fc neu abgleichen)':'');zeigen()}
+  catch(e){if(auto&&e&&e.code==='user-action-required')pause=true;
+    msg=(auto?'Auto-Sync: ':'Abgleich nicht m\u00f6glich: ')+e.message+(auto&&anbieter()===GD?' (bei Google ggf. im Men\u00fc neu abgleichen)':'');zeigen()}
   finally{busy=false}}
 setInterval(function(){if(!anbieter()||pause||busy)return;tick++;
   var cur=hash(sammeln());
