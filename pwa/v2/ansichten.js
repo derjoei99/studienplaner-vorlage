@@ -34,12 +34,12 @@ function bahnen(l){
   }
   fin();return l;
 }
-function zeitleiste(tl,evs,db,einzel){
+function zeitleiste(tl,evs,db,einzel,zeitfenster={}){
   const jetzt=new Date(),heute=C.iso(jetzt),n=tl.length;
   const fach=id=>db.fach.find(f=>f.id===id);
   const keys=tl.map(C.iso);
   const proTag=keys.map(k=>evs.filter(e=>e.datum===k));
-  let h0=8,h1=18;
+  let h0=Number.isInteger(zeitfenster.von)?zeitfenster.von:8,h1=Number.isInteger(zeitfenster.bis)?zeitfenster.bis:18;
   const items=proTag.map(l=>bahnen(l.filter(e=>e.von).map(e=>{
     const s=min(e.von);let t=e.bis&&min(e.bis)>s?min(e.bis):s+60;t=Math.min(t,1440);
     h0=Math.min(h0,Math.floor(s/60));h1=Math.max(h1,Math.ceil(t/60));
@@ -55,7 +55,7 @@ function zeitleiste(tl,evs,db,einzel){
   const kopf=tl.map(d=>`<div class="ag-k${C.iso(d)===heute?' h':''}">${esc(new Intl.DateTimeFormat('de-AT',{weekday:'short',day:'2-digit',month:'2-digit'}).format(d))}</div>`).join('');
   const gz=proTag.map((l,i)=>`<div class="ag-gc">${l.filter(e=>!e.von).map(e=>`<div data-ag="${esc(e.id)}" class="ag-g${e.status_eingabe==='abgesagt'?' abg':''}">${box(e)}${esc(e.titel)}${fn(e)}</div>`).join('')}</div>`).join('');
   const nm=jetzt.getHours()*60+jetzt.getMinutes();
-  const cols=items.map((l,i)=>`<div class="ag-c${keys[i]===heute?' h':''}" style="height:${gh}px">${l.map(blk).join('')}${keys[i]===heute&&nm>=h0*60&&nm<=h1*60?`<div class="ag-jetzt" style="top:${(nm-h0*60)*H/60}px"></div>`:''}</div>`).join('');
+  const cols=items.map((l,i)=>`<div class="ag-c${keys[i]===heute?' h':''}" data-date="${keys[i]}" data-h0="${h0}" data-h1="${h1}" style="height:${gh}px">${l.map(blk).join('')}${keys[i]===heute&&nm>=h0*60&&nm<=h1*60?`<div class="ag-jetzt" style="top:${(nm-h0*60)*H/60}px"></div>`:''}</div>`).join('');
   const std=[...Array(h1-h0).keys()].map(i=>`<span style="top:${i*H}px">${hh(h0+i)}</span>`).join('');
   const leer=proTag.every(l=>!l.length)?`<p>Keine Einträge ${n>1?'in dieser Woche':'an diesem Tag'}.</p>`:'';
   return `<div class="ag-w"><div class="ag-in" style="min-width:${n>1?44+n*90:0}px"><div class="ag-r" style="${tpl}"><div></div>${kopf}</div><div class="ag-r ag-gz" style="${tpl}"><div class="ag-l">ganztägig</div>${gz}</div><div class="ag-r" style="${tpl}"><div class="ag-std" style="height:${gh}px">${std}</div>${cols}</div></div></div>${leer}`;
@@ -103,9 +103,35 @@ function anwenden(){
   }
   else{
     const tl=m==='tag'?[r.a]:[...Array(7).keys()].map(i=>new Date(r.a.getFullYear(),r.a.getMonth(),r.a.getDate()+i));
-    alt.outerHTML=zeitleiste(tl,evs,db,m==='tag');
+    const h0=Number(cn.dataset.h0),h1=Number(cn.dataset.h1);
+    alt.outerHTML=zeitleiste(tl,evs,db,m==='tag',{von:Number.isFinite(h0)?h0:8,bis:Number.isFinite(h1)?h1:18});
   }
 }
+let createGesture=null,suppressClick=false;
+function snapTime(ev,col){const r=col.getBoundingClientRect(),h0=Number(col.dataset.h0)||0,h1=Number(col.dataset.h1)||24,raw=h0*60+(ev.clientY-r.top)*60/H,hi=Math.min(h1*60,23*60+45);return Math.max(h0*60,Math.min(hi,Math.round(raw/15)*15))}
+function timeText(n){n=Math.max(0,Math.min(1440,n));if(n>=1440)return'23:59';return String(Math.floor(n/60)).padStart(2,'0')+':'+String(n%60).padStart(2,'0')}
+function showCreatePreview(g){let p=g.col.querySelector('.ag-create-preview');if(!p){p=document.createElement('div');p.className='ag-create-preview';g.col.appendChild(p)}const a=Math.min(g.start,g.end),b=Math.max(g.start,g.end),top=(a-Number(g.col.dataset.h0)*60)*H/60,height=Math.max(12,(b-a)*H/60);p.style.top=top+'px';p.style.height=height+'px';p.textContent=timeText(a)+'–'+timeText(b)}
+function clearCreatePreview(g){const p=g&&g.col.querySelector('.ag-create-preview');if(p)p.remove()}
+function openCreateDraft(g){const a=Math.min(g.start,g.end),b=Math.max(g.start,g.end);let end=b;if(end<=a)end=Math.min(1440,a+15);if(end<=a)return;const SP=window.SP;if(SP&&SP.openCalendarDraft)SP.openCalendarDraft(g.col.dataset.date,timeText(a),timeText(end))}
+document.addEventListener('pointerdown',ev=>{
+  const col=ev.target.closest('.ag-c');if(!col||ev.isPrimary===false||ev.button!==0||ev.target.closest('.ag-b,.ag-jetzt,.ag-create-preview,input,button'))return;
+  const at=snapTime(ev,col);createGesture={id:ev.pointerId,col,date:col.dataset.date,start:at,end:at,y:ev.clientY,moved:false};
+  try{col.setPointerCapture(ev.pointerId)}catch(e){}ev.preventDefault();
+});
+document.addEventListener('pointermove',ev=>{
+  const g=createGesture;if(!g||g.id!==ev.pointerId)return;
+  if(Math.abs(ev.clientY-g.y)>6)g.moved=true;
+  if(g.moved){g.end=snapTime(ev,g.col);showCreatePreview(g);ev.preventDefault()}
+});
+document.addEventListener('pointerup',ev=>{
+  const g=createGesture;if(!g||g.id!==ev.pointerId)return;createGesture=null;clearCreatePreview(g);
+  if(g.moved){suppressClick=true;setTimeout(()=>{suppressClick=false},0)}
+  if(!g.moved)g.end=Math.min(1440,g.start+60);
+  openCreateDraft(g);ev.preventDefault();
+});
+document.addEventListener('pointercancel',ev=>{if(createGesture&&createGesture.id===ev.pointerId){clearCreatePreview(createGesture);createGesture=null}});
+document.addEventListener('lostpointercapture',ev=>{if(createGesture&&createGesture.id===ev.pointerId){clearCreatePreview(createGesture);createGesture=null}});
+document.addEventListener('click',ev=>{if(!suppressClick)return;suppressClick=false;if(ev.target.closest('.ag-c')){ev.preventDefault();ev.stopPropagation()}},true);
 document.head.insertAdjacentHTML('beforeend','<style>.ag-w{overflow:auto;border:1px solid var(--bd,#a6a6a6);border-radius:8px;margin:6px 0}.ag-r{display:grid}.ag-k{padding:4px;text-align:center;font-weight:600;background:var(--th,#d9d9d9);border-left:1px solid var(--bd,#a6a6a6)}.ag-k.h{background:#FFF2CC;color:#1b1b1b}.ag-gz{border-bottom:1px solid var(--bd,#a6a6a6)}.ag-l,.ag-std{font-size:.7rem;color:var(--ink,#1b1b1b);opacity:.7}.ag-l{padding:4px 2px}.ag-gc{border-left:1px solid var(--line,#ddd);padding:2px;min-height:28px}.ag-g{font-size:.8rem;padding:2px 4px;margin:1px 0;border-radius:4px;background:var(--accbg,#e2efda)}.ag-g input,.ag-b input{width:18px;height:18px;min-height:0;padding:0;vertical-align:middle}.ag-std{position:relative}.ag-std span{position:absolute;right:4px;transform:translateY(-50%)}.ag-std span:first-child{transform:none}.ag-c{position:relative;border-left:1px solid var(--line,#ddd);background-image:repeating-linear-gradient(to bottom,var(--line,#ddd) 0 1px,transparent 1px 48px)}.ag-c.h{background-color:rgba(255,192,0,.08)}.ag-b{position:absolute;overflow:hidden;font-size:.78rem;line-height:1.2;padding:2px 4px;border-radius:4px;border-left:4px solid var(--acc,#217346);background:var(--accbg,#e2efda);color:var(--ink,#1b1b1b)}.ag-b.erl{opacity:.55}.ag-b.abg,.ag-g.abg{text-decoration:line-through;background:#FFC7CE;color:#5a0000}.ag-jetzt{position:absolute;left:0;right:0;height:2px;background:#C00000;z-index:1}.ag-sem{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px;margin:6px 0}.ag-m b{display:block;color:var(--acc,#217346);margin-bottom:2px}.ag-mg{display:grid;grid-template-columns:repeat(7,1fr);gap:2px;text-align:center}.ag-n{font-size:.7rem;opacity:.7}.ag-t{font-size:.8rem;min-height:30px;border-radius:4px}.ag-t.h{background:#FFF2CC;color:#1b1b1b;border:1px solid #FFC000}.ag-t.aus{opacity:.35}.ag-warn{display:flex;flex-wrap:wrap;align-items:center;gap:8px;border:1px solid #FFC000;background:#FFF2CC;color:#1b1b1b;border-radius:10px;padding:8px 10px;margin:6px 0}.ag-warn span{flex:1 1 200px}.ag-det{border:1px solid var(--accbd,#a9d08e);background:var(--accbg,#e2efda);color:var(--ink,#1b1b1b);border-radius:10px;padding:8px 10px;margin:6px 0;line-height:1.8}.ag-b,.ag-g{cursor:pointer}.ag-t i{display:inline-block;width:5px;height:5px;border-radius:50%;background:var(--acc,#217346);margin:0 1px}</style>');
 document.addEventListener('click',ev=>{
   const x=ev.target.closest('[data-warnx]');
@@ -157,3 +183,4 @@ document.addEventListener('click',ev=>{
 },true);
 const main=document.querySelector('main');
 if(main){new MutationObserver(anwenden).observe(main,{childList:true});anwenden()}
+document.head.insertAdjacentHTML('beforeend','<style>.ag-c{touch-action:none;cursor:crosshair;user-select:none}.ag-create-preview{position:absolute;left:2px;right:2px;z-index:4;pointer-events:none;border:2px dashed var(--acc,#217346);border-radius:5px;background:var(--accbg,#e2efda);color:var(--ink,#1b1b1b);font-size:.72rem;padding:2px;overflow:hidden}.kal-zeitfenster{display:flex;gap:10px;align-items:end;flex-wrap:wrap;margin:6px 0}.kal-zeitfenster label{display:grid;gap:2px;font-size:.82rem}.kal-zeitfenster select{min-height:36px}.kal-hinweis{font-size:.8rem;opacity:.75;margin:2px 0 6px}</style>');

@@ -16,6 +16,8 @@ const key=()=>prof().id==='p0'?KEY:'sp2-db-'+prof().id;
 const save=()=>localStorage.setItem(key(),JSON.stringify(db));
 const art=()=>prof().art||'';
 const eig=()=>JSON.parse(localStorage.getItem(EIG+prof().id)||'[]');
+const KALZEIT=()=>'sp2-kalender-zeitfenster-'+prof().id;
+function zeitfenster(){let z;try{z=JSON.parse(localStorage.getItem(KALZEIT())||'null')}catch(e){}let von=z?Number(z.von):NaN,bis=z?Number(z.bis):NaN;if(!Number.isInteger(von)||von<0||von>23)von=8;if(!Number.isInteger(bis)||bis<1||bis>24||bis<=von)bis=Math.min(24,Math.max(18,von+1));return{von,bis}}
 const wort=()=>art()==='Projektmanagement'?'Arbeitspaket':'Fach';
 const jetzt=()=>new Date();
 const fmt=d=>d?new Intl.DateTimeFormat('de-AT',{day:'2-digit',month:'2-digit',year:'numeric'}).format(C.parse(d)):'';
@@ -36,7 +38,7 @@ const arten=()=>(db.einstellung.listen&&db.einstellung.listen.art)||['Vor Ort','
 const selectOpts=(a,label)=>`<option value="">${esc(label)}</option>${a.map(x=>`<option value="${esc(x)}">${esc(x)}</option>`).join('')}`;
 const taskKategorien=()=>(db.einstellung.listen&&db.einstellung.listen.kategorie)||['HWN','Bewerbungen','Gesundheit & Arzt','Behörden & Post','Finanzen & Verträge'];
 const taskBereiche=()=>(db.einstellung.listen&&db.einstellung.listen.bereich)||['Abgabe','Alltag','Präsentationsvorbereitung','Prüfungsvorbereitung','Planung','Reserve','Lernen','Lesen','Schreiben','Recherche','Gruppenarbeit','Besprechung','Software & Tools','Audio & Medien'];
-const neuForm=(datum='',abbrechen=false)=>`<details class="neu"${abbrechen?' open':''}><summary>Neuer Eintrag</summary><form id="nf"><input type="date" name="datum" value="${esc(datum)}" required><input type="time" name="von"><input type="time" name="bis"><select name="fach_id">${fachOpt()}</select><input name="titel" placeholder="Titel" required><select name="art">${opt(arten())}</select><button>Speichern</button>${abbrechen?'<button type="button" id="kal-cancel">Abbrechen</button>':''}</form></details>`;
+const neuForm=(datum='',abbrechen=false,zeit={})=>`<details class="neu"${abbrechen?' open':''}><summary>Neuer Eintrag</summary><form id="nf"><input type="date" name="datum" value="${esc(datum)}" required><input type="time" name="von" value="${esc(zeit.von||'')}"><input type="time" name="bis" value="${esc(zeit.bis||'')}"><select name="fach_id">${fachOpt()}</select><input name="titel" placeholder="Titel" required><select name="art">${opt(arten())}</select><button>Speichern</button>${abbrechen?'<button type="button" id="kal-cancel">Abbrechen</button>':''}</form></details>`;
 const addT=d=>{const x=new Date(d);return x};
 function zeitr(){const m=cal.m,d=cal.d,y=d.getFullYear(),mo=d.getMonth();
   if(m==='tag')return{a:C.iso(d),b:C.iso(d),t:fmt(C.iso(d))};
@@ -62,17 +64,19 @@ heute(){const t=C.iso(jetzt()),evs=C.events(db),lim=C.iso(new Date(jetzt().getFu
   return `<h2>${new Intl.DateTimeFormat('de-AT',{dateStyle:'full'}).format(jetzt())}</h2><h2>Termine heute</h2>${tbl(tag)}<h2>Aufgaben (bis 7 Tage)</h2>${tbl(auf)}<p>Nächster Termin: ${n?fmt(n.datum)+' '+esc(n.von)+' '+esc(n.titel):'keiner'}</p>`},
 termine(){return `<h2>Alle Termine</h2>${neuForm()}${tbl(C.events(db).filter(e=>e.art!=='Planung'))}`},
   erledigungen(){return `<h2>Erledigungen</h2><details class="neu"><summary>Neue Aufgabe</summary><form id="ef"><input name="titel" placeholder="Aufgabe" required><label class="range-label">Von<input type="date" name="datum" required></label><label class="range-label">Bis<input type="date" name="erledigen_bis" required></label><label class="range-label">Kategorie<select name="kategorie">${selectOpts(taskKategorien(),'Kategorie wählen')}</select></label><label class="range-label">Art / Bereich<select name="bereich">${selectOpts(taskBereiche(),'Art der Erledigung wählen')}</select></label><label class="range-label">${art()==='Projektmanagement'?'Arbeitspaket':'Fach / Modul'}<select name="fach_id">${fachOpt()}</select></label><button>Speichern</button></form></details>${tbl(C.events(db).filter(e=>e.art==='Planung'))}`},
-kalender(){const z=zeitr(),m=cal.m,d=cal.d,evs=C.events(db),E=eig();
+kalender(){const z=zeitr(),m=cal.m,d=cal.d,evs=C.events(db),E=eig(),zf=zeitfenster(),zeitRaster=m==='tag'||m==='woche';
   const mod=[['tag','Tag'],['woche','Woche'],['monat','Monat'],['semester','Semester'],['jahr','Jahr'],...E.map((x,i)=>['e'+i,x.n])];
   const seg=`<div class="seg">${mod.map(([k,t])=>`<button data-cm="${k}" class="${k===m?'a':''}">${esc(t)}</button>`).join('')}<button id="eg">+ Eigene</button></div>`;
-  const nav=m[0]==='e'?`<div class="cn"><b>${esc(z.t)}</b></div>`:`<div class="cn"><button id="cp">&lt;</button><b>${esc(z.t)}</b><button id="cn">&gt;</button></div>`;
+  const nav=m[0]==='e'?`<div class="cn"><b>${esc(z.t)}</b></div>`:`<div class="cn"${zeitRaster?` data-h0="${zf.von}" data-h1="${zf.bis}"`:''}><button id="cp">&lt;</button><b>${esc(z.t)}</b><button id="cn">&gt;</button></div>`;
   const sel=z.a?evs.filter(e=>e.datum>=z.a&&e.datum<=z.b):[];
-  const add=cal.form?neuForm(cal.sel||C.iso(cal.d),true):'<button id="kal-neu" type="button" style="width:100%;min-height:48px;font-weight:700;background:var(--accbg,#e2efda);color:var(--acc,#217346);border:2px solid var(--acc,#217346);border-radius:10px;margin:4px 0 10px">+ Termin</button>';
+  const add=cal.form?neuForm(cal.draft&&cal.draft.datum||cal.sel||C.iso(cal.d),true,cal.draft||{}):'<button id="kal-neu" type="button" style="width:100%;min-height:48px;font-weight:700;background:var(--accbg,#e2efda);color:var(--acc,#217346);border:2px solid var(--acc,#217346);border-radius:10px;margin:4px 0 10px">+ Termin</button>';
+  const hours=a=>Array.from({length:a[1]-a[0]+1},(_,i)=>a[0]+i).map(h=>`<option value="${h}"${h===a[2]?' selected':''}>${String(h).padStart(2,'0')}:00</option>`).join('');
+  const zeitwahl=zeitRaster?`<div class="kal-zeitfenster"><label>Von <select id="kal-von">${hours([0,23,zf.von])}</select></label><label>Bis <select id="kal-bis">${hours([1,24,zf.bis])}</select></label></div><p class="kal-hinweis">Bestehende Termine außerhalb bleiben sichtbar. Im freien Zeitraster tippen für 1 Stunde oder ziehen, um die Dauer festzulegen.</p>`:'';
   let body;
   if(m==='monat')body=grid(d.getFullYear(),d.getMonth(),false,evs)+'<h2>'+(cal.sel?fmt(cal.sel):'Ganzer Monat')+'</h2>'+tbl(cal.sel?sel.filter(e=>e.datum===cal.sel):sel);
   else if(m==='jahr')body=`<div class="jg">${[...Array(12).keys()].map(i=>`<div class="jm"><b data-jm="${i}">${new Intl.DateTimeFormat('de-AT',{month:'long'}).format(new Date(d.getFullYear(),i,1))}</b>${grid(d.getFullYear(),i,true,evs)}</div>`).join('')}</div>`;
   else body=tbl(sel);
-  return `<h2>Kalender</h2>${add}${seg}${nav}${body}`},
+  return `<h2>Kalender</h2>${add}${seg}${zeitwahl}${nav}${body}`},
   fortschritt(){const fs=C.fortschritt(db,C.events(db),jetzt(),db.einstellung),m=cal.fp||'gesamt',W=wort(),uni=['Bachelor','Master','Diplom','Doktorat'].includes(art());
   const sems=db.semester.filter(s=>s.art==='Semester');
   const FF=`<details class="neu"><summary>${W} anlegen</summary><form id="ff"><input name="name" placeholder="Name" required>${uni?'<input name="ects" type="number" min="0" step="0.5" placeholder="ECTS" required>':''}<select name="semester_id">${sems.map(s=>`<option value="${esc(s.id)}">${esc(s.name)}</option>`).join('')}</select><button>Speichern</button></form></details>${uni&&db.fach.length?`<details class="neu"><summary>Note eintragen</summary><form id="nof"><select name="fach_id">${db.fach.map(f=>`<option value="${esc(f.id)}">${esc(f.name)}</option>`).join('')}</select><input name="note" placeholder="Note, z. B. 2 (leer = löschen)" maxlength="6"><input name="versuch" type="number" min="1" max="9" value="1" aria-label="Versuch"><button>Speichern</button></form></details>`:''}<details class="neu"><summary>${uni?'Semester':'Projektphase'} anlegen</summary><form id="sf"><input name="name" placeholder="Name${uni?', z. B. 1. Semester':''}" required><input type="date" name="beginn" required><input type="date" name="ende" required><button>Speichern</button></form></details>`;
@@ -146,8 +150,8 @@ document.addEventListener('click',ev=>{const t=ev.target,g=s=>t.closest(s);let x
   if(x=g('[data-fp]')){cal.fp=x.dataset.fp;render();return}
   if(x=g('[data-lweek]')){const d=cal.loadDate?C.parse(cal.loadDate):jetzt();d.setDate(d.getDate()+Number(x.dataset.lweek)*7);cal.loadDate=C.iso(d);render();return}
   if(x=g('[data-cm]')){cal.m=x.dataset.cm;cal.sel='';render();return}
-  if(g('#kal-neu')){cal.form=true;render();return}
-  if(g('#kal-cancel')){cal.form=false;render();return}
+  if(g('#kal-neu')){cal.form=true;cal.draft=null;render();return}
+  if(g('#kal-cancel')){cal.form=false;cal.draft=null;render();return}
   if(g('#eg')){const n=prompt('Name der Ansicht (z. B. Prüfungsphase)'),a=prompt('Beginn (JJJJ-MM-TT)'),b=prompt('Ende (JJJJ-MM-TT)');
     if(n&&!isNaN(Date.parse(a))&&!isNaN(Date.parse(b))){const l=eig();l.push({n,a,b});localStorage.setItem(EIG+prof().id,JSON.stringify(l));cal.m='e'+(l.length-1);render()}return}
   if(g('#cp')||g('#cn')){const s=g('#cp')?-1:1,d=cal.d,m=cal.m;cal.sel='';
@@ -156,13 +160,14 @@ document.addEventListener('click',ev=>{const t=ev.target,g=s=>t.closest(s);let x
   if((x=g('.kt'))&&x.dataset.d){cal.sel=cal.sel===x.dataset.d?'':x.dataset.d;render()}
 });
 document.addEventListener('change',ev=>{const x=ev.target.closest('[data-status]');if(!x)return;const id=x.dataset.status,e=id.startsWith('E')?db.erledigung.find(y=>'E'+y.id===id):db.ereignis.find(y=>y.id===id);if(e){e.status_eingabe=x.value;save();render()}});
+document.addEventListener('change',ev=>{if(ev.target.id!=='kal-von'&&ev.target.id!=='kal-bis')return;const z=zeitfenster(),v=Number(ev.target.value);if(ev.target.id==='kal-von'){z.von=v;if(z.bis<=z.von)z.bis=Math.min(24,z.von+1)}else{z.bis=v;if(z.bis<=z.von)z.von=Math.max(0,z.bis-1)}localStorage.setItem(KALZEIT(),JSON.stringify(z));render()});
 document.addEventListener('click',ev=>{
   if(ev.target.closest('#mb,#art'))requestAnimationFrame(()=>{const b=$('#mx');if(b&&!$('#ov').hidden)b.focus()});
   if(ev.target.closest('#mx'))requestAnimationFrame(()=>$('#mb').focus());
 });
 document.addEventListener('change',async ev=>{if(ev.target.id!=='xf'||!ev.target.files[0])return;try{await importiere(ev.target.files[0])}catch(e){$('#cm').textContent='Datei nicht lesbar: '+e.message}});
 document.addEventListener('submit',ev=>{ev.preventDefault();const d=Object.fromEntries(new FormData(ev.target));
-  if(ev.target.id==='nf'){db.ereignis.push({id:'T'+Date.now(),datum:d.datum,von:d.von,bis:d.bis,fach_id:d.fach_id||null,titel:d.titel,art:d.art,status_eingabe:'offen',verschoben_auf:'',quelle:'App',notiz:'',serie_id:'',ext_uid:''});if(cal.form){cal.form=false;cal.sel=d.datum;cal.d=new Date(d.datum+'T12:00:00')}}
+  if(ev.target.id==='nf'){db.ereignis.push({id:'T'+Date.now(),datum:d.datum,von:d.von,bis:d.bis,fach_id:d.fach_id||null,titel:d.titel,art:d.art,status_eingabe:'offen',verschoben_auf:'',quelle:'App',notiz:'',serie_id:'',ext_uid:''});if(cal.form){cal.form=false;cal.draft=null;cal.sel=d.datum;cal.d=new Date(d.datum+'T12:00:00')}}
   else if(ev.target.id==='ef'){if(d.erledigen_bis<d.datum){alert('Das Bis-Datum muss am oder nach dem Von-Datum liegen.');return}db.erledigung.push({id:'G'+Date.now(),datum:d.datum,erledigen_bis:d.erledigen_bis,von:'',bis:'',fach_id:d.fach_id||null,kategorie:d.kategorie||'',bereich:d.bereich||'',titel:d.titel,status_eingabe:'offen'})}
   else if(ev.target.id==='ff'){db.fach.push({id:'F'+Date.now(),name:d.name,kurzname:d.name.slice(0,8),farbe:'#217346',ects:Number(d.ects)||0,reihenfolge:db.fach.length+1,semester_id:d.semester_id||''})}
   else if(ev.target.id==='sf'){db.semester.push({id:'S'+Date.now(),name:d.name,art:'Semester',beginn:d.beginn,ende:d.ende})}
@@ -175,5 +180,5 @@ async function laden(){
   db.erledigung=db.erledigung||[];db.note=db.note||[];db.semester=db.semester||[];db.ereignis=db.ereignis||[];db.fach=db.fach||[];
   db.einstellung=Object.assign({vorlauf_in_arbeit_tage:7,wochen_bis_fach_erledigt:4},db.einstellung||{});
 }
-window.SP={SEITEN,P,go,render,esc,prof,get seite(){return seite},set seite(v){seite=v}};
+window.SP={SEITEN,P,go,render,esc,prof,openCalendarDraft(datum,von,bis){cal.sel=datum;cal.d=new Date(datum+'T12:00:00');cal.draft={datum,von,bis};cal.form=true;render();requestAnimationFrame(()=>{const x=$('#nf input[name=titel]');if(x)x.focus()})},get seite(){return seite},set seite(v){seite=v}};
 (async()=>{await laden();render();if(!art())menu('Willkommen! Wähle zuerst deine Einrichtung.')})();
