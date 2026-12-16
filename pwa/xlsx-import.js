@@ -108,7 +108,7 @@ export function mapWorkbook(sheets,listen){
       const k=[datum,von,titel].join('|');if(gesehen.has(k))continue;gesehen.add(k);
       if(art&&listen&&!listen.art.includes(art))out.hinweise.push(`Unbekannte Art \"${art}\" am ${datum}`);
       out.ereignis.push({id:'X'+datum+'-'+(++n),datum,von,bis,fach_id:fachId(titel),titel,art,
-        status_eingabe:mapStatus(cell(r,h.h,hasOv?'override':'status')),verschoben_auf:toIso(cell(r,h.h,'verschoben_auf')),quelle:'manuell',notiz:'',serie_id:'',ext_uid:''});
+        status_eingabe:mapStatus(cell(r,h.h,hasOv?'override':'status')),verschoben_auf:toIso(cell(r,h.h,'verschoben_auf')),quelle:'Excel-Import',notiz:'',serie_id:'',ext_uid:''});
     }
     out.hinweise.push(`Termine in Blatt ${sn}: ${n}`);
   }
@@ -119,8 +119,8 @@ export function mergeImport(db,imp){
   const res={neu:{fach:[],ereignis:[],erledigung:[],note:[],semester:[]},vorhanden:0,konflikte:[]};
   const sid={};
   for(const s of imp.semester||[]){
-    const ex=db.semester.find(x=>x.name===s.name);
-    if(ex)sid[s.id]=ex.id;else{const ns={...s,id:'S'+Date.now()+s.id};sid[s.id]=ns.id;res.neu.semester.push(ns)}
+    const ex=(db.semester||[]).find(x=>x.name===s.name)||res.neu.semester.find(x=>x.name===s.name);
+    if(ex){sid[s.id]=ex.id;res.vorhanden++}else{const ns={...s,id:'S'+Date.now()+s.id};sid[s.id]=ns.id;res.neu.semester.push(ns)}
   }
   const idMap={};
   for(const f of imp.fach){
@@ -129,20 +129,23 @@ export function mergeImport(db,imp){
       if(f.kurzname&&ex.kurzname&&f.kurzname!==ex.kurzname)res.konflikte.push(`Kurzname ${ex.name}: ${ex.kurzname} / ${f.kurzname}`)}
     else{const nf={...f,id:'F'+Date.now()+f.id,semester_id:sid[f.semester_id]||f.semester_id};idMap[f.id]=nf.id;res.neu.fach.push(nf)}
   }
-  const key=e=>[e.datum,e.von,e.titel].join('|');
-  const have=new Set(db.ereignis.map(key));
-  for(const e of imp.ereignis){
+  const key=e=>[e.datum||'',e.von||'',String(e.titel||'').trim().replace(/\s+/g,' ').toLocaleLowerCase()].join('|');
+  const have=new Set((db.ereignis||[]).map(key));
+  for(const e of imp.ereignis||[]){
     if(have.has(key(e))){res.vorhanden++;continue}
     res.neu.ereignis.push({...e,id:'XI'+Date.now()+e.id,fach_id:e.fach_id?idMap[e.fach_id]:null});
+    have.add(key(e));
   }
   const haveE=new Set((db.erledigung||[]).map(e=>[e.datum||e.erledigen_bis,e.von,e.titel].join('|')));
   for(const e of imp.erledigung||[]){
-    if(haveE.has([e.datum,e.von,e.titel].join('|'))){res.vorhanden++;continue}
+    const k=[e.datum||e.erledigen_bis,e.von,e.titel].join('|');if(haveE.has(k)){res.vorhanden++;continue}
     res.neu.erledigung.push({...e,id:'XE'+Date.now()+e.id,fach_id:e.fach_id?idMap[e.fach_id]:null});
+    haveE.add(k);
   }
+  const notesSeen=new Set((db.note||[]).map(x=>`${x.fach_id}|${x.versuch}`));
   for(const n of imp.note||[]){
     const fid=idMap[n.fach_id];
-    if(fid&&!(db.note||[]).some(x=>x.fach_id===fid&&x.versuch===n.versuch))res.neu.note.push({...n,id:'XN'+Date.now()+n.id,fach_id:fid});
+    const k=`${fid}|${n.versuch}`;if(fid&&!notesSeen.has(k)){res.neu.note.push({...n,id:'XN'+Date.now()+n.id,fach_id:fid});notesSeen.add(k)}else if(fid)res.vorhanden++;
   }
   return res;
 }

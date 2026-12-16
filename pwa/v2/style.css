@@ -29,7 +29,7 @@ details.neu input[name=titel]{flex:1 1 150px}
 .mg div{text-align:center}.kt{border:1px solid var(--bd,#ccc);border-radius:6px;min-height:44px;padding:2px}.kt.h{background:#FFF2CC;color:#1b1b1b;border-color:#FFC000}.kt.s{outline:2px solid var(--acc,#217346)}
 .mini .kt{min-height:0;font-size:.7rem;border:0}.kt i{display:block;width:6px;height:6px;border-radius:50%;background:var(--acc,#217346);margin:0 auto}
 .jg{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}.jm b{display:block;color:var(--acc,#217346);margin-bottom:2px}
-#ov{position:fixed;top:0;left:0;bottom:0;z-index:20;width:min(300px,80vw);background:var(--bg,#fff);overflow:auto;padding:calc(max(env(safe-area-inset-top,0px),30px) + 6px) 12px 24px;border-radius:0 16px 16px 0;box-shadow:0 0 0 100vmax rgba(0,0,0,.35),4px 0 16px rgba(0,0,0,.25)}
+#ov{position:fixed;top:0;right:0;left:auto;bottom:0;z-index:70;width:min(340px,88vw);background:var(--bg,#fff);overflow:auto;padding:calc(max(env(safe-area-inset-top,0px),30px) + 6px) calc(12px + env(safe-area-inset-right,0px)) 24px 12px;border-radius:16px 0 0 16px;box-shadow:0 0 0 100vmax rgba(0,0,0,.35),-4px 0 16px rgba(0,0,0,.25)}
 #ov[hidden]{display:none}
 #ov>button#mx{min-height:34px;padding:2px 12px;border-radius:17px}
 .tiles{display:flex;flex-direction:column;gap:4px;margin:8px 0}

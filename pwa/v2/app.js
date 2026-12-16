@@ -23,8 +23,9 @@ const fach=id=>db.fach.find(f=>f.id===id);
 const name=i=>SEITEN[i][1]||(art()==='Projektmanagement'?'Projektfortschritt':'Studienfortschritt');
 const chip=st=>{if(!FARBE[st])return esc(st);const[b,f]=FARBE[st];return `<span class="chip" style="background:${b};color:${f}">${esc(st)}</span>`};
 const stat=e=>C.anzeigeStatus(e,jetzt(),db.einstellung);
+const quelleLabel=q=>q==='manuell'?'App':q==='CIS-Import'?'Kalenderimport':q==='ICS-Import'?'Kalender':q==='Excel-Import'?'Excel':q||'';
 function row(e){const f=fach(e.fach_id),st=stat(e);
-  return `<tr class="${st==='abgesagt'?'abg':''}"><td><input type="checkbox" data-t="${esc(e.id)}" ${e.status_eingabe==='erledigt'?'checked':''}></td><td>${fmt(e.datum)}</td><td>${esc(e.von)}${e.bis?'-'+esc(e.bis):''}</td><td style="color:${f?f.farbe:'inherit'}">${f?esc(f.kurzname||f.name):''}</td><td>${esc(e.titel)}</td><td>${esc(e.art)}</td><td>${chip(st)}</td></tr>`}
+  return `<tr class="${st==='abgesagt'?'abg':''}"><td><input type="checkbox" data-t="${esc(e.id)}" ${e.status_eingabe==='erledigt'?'checked':''}></td><td>${fmt(e.datum)}</td><td>${esc(e.von)}${e.bis?'-'+esc(e.bis):''}</td><td style="color:${f?f.farbe:'inherit'}">${f?esc(f.kurzname||f.name):''}</td><td>${esc(e.titel)}${quelleLabel(e.quelle)?`<small class="src">${esc(quelleLabel(e.quelle))}</small>`:''}</td><td>${esc(e.art)}</td><td>${chip(st)}</td></tr>`}
 const tbl=evs=>evs.length?`<div class="scroll"><table><tr><th></th><th>Datum</th><th>Zeit</th><th>Fach</th><th>Titel</th><th>Art</th><th>Status</th></tr>${evs.map(row).join('')}</table></div>`:'<p>Keine Einträge.</p>';
 const opt=a=>a.map(x=>`<option>${esc(x)}</option>`).join('');
 const fachOpt=()=>`<option value="">kein Fach</option>${db.fach.map(f=>`<option value="${esc(f.id)}">${esc(f.name)}</option>`).join('')}`;
@@ -82,7 +83,7 @@ fristen(){const j=jetzt(),evs=C.events(db).filter(e=>FR.includes(e.art)&&!['erle
     return `<tr><td>${fmt(e.datum)}</td><td>${esc(e.titel)}</td><td>${f?esc(f.kurzname||f.name):''}</td><td><span class="chip" style="background:${c};color:#fff">${d<0?'überfällig':d===0?'heute':d+' Tage'}</span></td></tr>`}).join('');
   return `<h2>Fristen</h2>${evs.length?`<div class="scroll"><table><tr><th>Datum</th><th>Titel</th><th>Fach</th><th>Countdown</th></tr>${r}</table></div>`:'<p>Keine offenen Fristen.</p>'}`}
 };
-document.head.insertAdjacentHTML('beforeend','<style>.bar{flex:1;height:14px;background:var(--line,#ddd);border-radius:7px;overflow:hidden}.bar i{display:block;height:100%;background:var(--acc,#217346)}.sr{display:flex;align-items:center;gap:8px;margin:6px 0}.sr span:first-child{width:110px}.sr span:last-child{width:90px;text-align:right}.top{display:flex;align-items:center;gap:16px;margin:8px 0}.donut{flex:none;width:112px;height:112px;border-radius:50%;display:grid;place-items:center;background:conic-gradient(var(--acc,#217346) calc(var(--p)*1%),var(--line,#ddd) 0)}.donut b{width:78px;height:78px;border-radius:50%;background:var(--bg,#fff);display:grid;place-items:center;font-size:1.2rem}</style>');
+document.head.insertAdjacentHTML('beforeend','<style>.bar{flex:1;height:14px;background:var(--line,#ddd);border-radius:7px;overflow:hidden}.bar i{display:block;height:100%;background:var(--acc,#217346)}.sr{display:flex;align-items:center;gap:8px;margin:6px 0}.sr span:first-child{width:110px}.sr span:last-child{width:90px;text-align:right}.top{display:flex;align-items:center;gap:16px;margin:8px 0}.donut{flex:none;width:112px;height:112px;border-radius:50%;display:grid;place-items:center;background:conic-gradient(var(--acc,#217346) calc(var(--p)*1%),var(--line,#ddd) 0)}.donut b{width:78px;height:78px;border-radius:50%;background:var(--bg,#fff);display:grid;place-items:center;font-size:1.2rem}.src{display:block;font-size:.75em;opacity:.7;white-space:normal}</style>');
 function render(){
   if(window.SP&&SP.vorRender)SP.vorRender();
   let h;try{h=P[SEITEN[seite][0]]()}catch(e){h='<p>Fehler: '+esc(e.message)+'</p>'}
@@ -95,8 +96,10 @@ function render(){
 function go(i){seite=Math.max(0,Math.min(SEITEN.length-1,i));render();scrollTo(0,0)}
 function menu(hinweis){const ov=$('#ov');ov.hidden=false;
   ov.innerHTML=`<button id="mx">Schließen</button>${hinweis?`<p><b>${esc(hinweis)}</b></p>`:''}<div class="tiles">${SEITEN.map((s,i)=>`<button class="tile${i===seite?' a':''}" data-g="${i}">${s[2]}<br>${esc(name(i))}</button>`).join('')}</div><h2>Profile</h2><div class="ch">${profile().map(p=>`<button data-pf="${esc(p.id)}" class="${p.id===prof().id?'a':''}">${esc(p.name)}</button>`).join('')}</div><form id="pf"><input name="name" placeholder="Neues Profil, z. B. Master 2" required><select name="art">${ARTEN.map(a=>`<option>${a}</option>`).join('')}</select><button>Profil anlegen</button></form><button id="pr">Umbenennen</button> ${profile().length>1?'<button id="pd">Profil löschen</button>':''}<h2>Art dieses Profils</h2><div class="ch">${ARTEN.map(a=>`<button data-a="${a}" class="${a===art()?'a':''}">${a}</button>`).join('')}</div><h2>Daten</h2><p>Excel-Datei von deinem Gerät:</p><input id="xf" type="file" accept=".xlsx"><p>Oder aus deiner eigenen Cloud (optional):</p><input id="cu" type="url" placeholder="Cloud-Adresse (https://...)" value="${esc(localStorage.getItem(CU)||'')}"><input id="pw" type="password" placeholder="Passwort" autocomplete="off" value="${esc((JSON.parse(localStorage.getItem(PW)||'{}')).pw||'')}"> <button id="cl">Excel aus der Cloud laden</button><p id="cm"></p><button id="ics">Kalender exportieren (.ics)</button> ${db.meta&&db.meta.beispiel?'':'<button id="rs">Alle Daten zurücksetzen</button>'}`}
-async function importiere(f){const imp=X.mapWorkbook(await X.readXlsx(f),db.einstellung.listen);X.ersetzeBeispiel(db,imp);save();
-  $('#cm').textContent=`Geladen: ${imp.fach.length} Fächer, ${imp.ereignis.length} Termine, ${imp.erledigung.length} Erledigungen.`;render()}
+async function importiere(f){const imp=X.mapWorkbook(await X.readXlsx(f),db.einstellung.listen),r=X.mergeImport(db,imp),nf=r.neu.fach.length,ne=r.neu.ereignis.length,ng=r.neu.erledigung.length;
+  if(!confirm(`Excel-Daten mit diesem Profil zusammenführen?\nNeu: ${nf} Fächer, ${ne} Termine, ${ng} Aufgaben.\nBereits vorhandene Daten bleiben erhalten.`))return;
+  X.applyMerge(db,r);Object.assign(db.einstellung,imp.einstellung);db.meta={...(db.meta||{}),beispiel:false};save();
+  $('#cm').textContent=`Zusammengeführt: ${nf} Fächer, ${ne} Termine, ${ng} Aufgaben neu; ${r.vorhanden} bereits vorhanden.`;render()}
 async function cloud(){const m=$('#cm'),u=$('#cu').value.trim(),p=$('#pw').value.trim();
   if(!u.startsWith('https://')){m.textContent='Bitte eine Cloud-Adresse mit https:// eingeben.';return}
   if(!p){m.textContent='Bitte Passwort eingeben.';return}
@@ -137,9 +140,13 @@ document.addEventListener('click',ev=>{const t=ev.target,g=s=>t.closest(s);let x
   if(x=g('[data-jm]')){cal.d=new Date(cal.d.getFullYear(),Number(x.dataset.jm),1);cal.m='monat';render();return}
   if((x=g('.kt'))&&x.dataset.d){cal.sel=cal.sel===x.dataset.d?'':x.dataset.d;render()}
 });
+document.addEventListener('click',ev=>{
+  if(ev.target.closest('#mb,#art'))requestAnimationFrame(()=>{const b=$('#mx');if(b&&!$('#ov').hidden)b.focus()});
+  if(ev.target.closest('#mx'))requestAnimationFrame(()=>$('#mb').focus());
+});
 document.addEventListener('change',async ev=>{if(ev.target.id!=='xf'||!ev.target.files[0])return;try{await importiere(ev.target.files[0])}catch(e){$('#cm').textContent='Datei nicht lesbar: '+e.message}});
 document.addEventListener('submit',ev=>{ev.preventDefault();const d=Object.fromEntries(new FormData(ev.target));
-  if(ev.target.id==='nf'){db.ereignis.push({id:'T'+Date.now(),datum:d.datum,von:d.von,bis:d.bis,fach_id:d.fach_id||null,titel:d.titel,art:d.art,status_eingabe:'offen',verschoben_auf:'',quelle:'manuell',notiz:'',serie_id:'',ext_uid:''});if(cal.form){cal.form=false;cal.sel=d.datum;cal.d=new Date(d.datum+'T12:00:00')}}
+  if(ev.target.id==='nf'){db.ereignis.push({id:'T'+Date.now(),datum:d.datum,von:d.von,bis:d.bis,fach_id:d.fach_id||null,titel:d.titel,art:d.art,status_eingabe:'offen',verschoben_auf:'',quelle:'App',notiz:'',serie_id:'',ext_uid:''});if(cal.form){cal.form=false;cal.sel=d.datum;cal.d=new Date(d.datum+'T12:00:00')}}
   else if(ev.target.id==='ef'){db.erledigung.push({id:'G'+Date.now(),datum:d.bis,erledigen_bis:d.bis,von:'',bis:'',fach_id:d.fach_id||null,titel:d.titel,status_eingabe:'offen'})}
   else if(ev.target.id==='ff'){db.fach.push({id:'F'+Date.now(),name:d.name,kurzname:d.name.slice(0,8),farbe:'#217346',ects:Number(d.ects)||0,reihenfolge:db.fach.length+1,semester_id:d.semester_id||''})}
   else if(ev.target.id==='sf'){db.semester.push({id:'S'+Date.now(),name:d.name,art:'Semester',beginn:d.beginn,ende:d.ende})}
