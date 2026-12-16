@@ -30,7 +30,7 @@ const statusSelect=e=>{const current=e.status_eingabe||'offen',extra=db.einstell
 const datumLabel=e=>e.art==='Planung'&&e.frist&&e.datum!==e.frist?`${fmt(e.datum)} – ${fmt(e.frist)}`:fmt(e.datum);
 function row(e){const f=fach(e.fach_id),st=stat(e);
   const meta=[e.kategorie,e.bereich,quelleLabel(e.quelle)].filter(Boolean).map(esc).join(' · ');
-  return `<tr class="${st==='abgesagt'?'abg':''}"><td><input type="checkbox" data-t="${esc(e.id)}" ${e.status_eingabe==='erledigt'?'checked':''} aria-label="${esc(e.titel)} erledigt"></td><td>${datumLabel(e)}</td><td>${esc(e.von)}${e.bis?'-'+esc(e.bis):''}</td><td style="color:${f?f.farbe:'inherit'}">${f?esc(f.kurzname||f.name):''}</td><td>${esc(e.titel)}${meta?`<small class="src">${meta}</small>`:''}</td><td>${esc(e.art)}</td><td><div class="status-cell">${statusSelect(e)}${chip(st)}</div></td></tr>`}
+  return `<tr data-eid="${esc(e.id)}" class="${st==='abgesagt'?'abg':''}"><td><input type="checkbox" data-t="${esc(e.id)}" ${e.status_eingabe==='erledigt'?'checked':''} aria-label="${esc(e.titel)} erledigt"></td><td data-excel-col="datum">${datumLabel(e)}</td><td data-excel-col="zeit">${esc(e.von)}${e.bis?'-'+esc(e.bis):''}</td><td data-excel-col="fach" style="color:${f?f.farbe:'inherit'}">${f?esc(f.kurzname||f.name):''}</td><td data-excel-col="titel"><span data-excel-value>${esc(e.titel)}</span>${meta?`<small class="src">${meta}</small>`:''}</td><td data-excel-col="art"${e.art==='Planung'?' data-excel-readonly':''}>${esc(e.art)}</td><td><div class="status-cell">${statusSelect(e)}${chip(st)}</div></td></tr>`}
 const tbl=evs=>evs.length?`<div class="scroll"><table><tr><th></th><th>Datum</th><th>Zeit</th><th>Fach</th><th>Titel</th><th>Art</th><th>Status</th></tr>${evs.map(row).join('')}</table></div>`:'<p>Keine Einträge.</p>';
 const opt=a=>a.map(x=>`<option>${esc(x)}</option>`).join('');
 const fachOpt=()=>`<option value="">Keine Zuordnung</option>${db.fach.map(f=>`<option value="${esc(f.id)}">${esc(f.name)}</option>`).join('')}`;
@@ -160,6 +160,33 @@ document.addEventListener('click',ev=>{const t=ev.target,g=s=>t.closest(s);let x
   if((x=g('.kt'))&&x.dataset.d){cal.sel=cal.sel===x.dataset.d?'':x.dataset.d;render()}
 });
 document.addEventListener('change',ev=>{const x=ev.target.closest('[data-status]');if(!x)return;const id=x.dataset.status,e=id.startsWith('E')?db.erledigung.find(y=>'E'+y.id===id):db.ereignis.find(y=>y.id===id);if(e){e.status_eingabe=x.value;save();render()}});
+function excelDatum(s){s=String(s||'').trim();let m;if((m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(s))){const d=new Date(+m[1],+m[2]-1,+m[3]);return d.getFullYear()===+m[1]&&d.getMonth()===+m[2]-1&&d.getDate()===+m[3]?s:''}if((m=/^(\d{2})\.(\d{2})\.(\d{4})$/.exec(s))){const d=new Date(+m[3],+m[2]-1,+m[1]);return d.getFullYear()===+m[3]&&d.getMonth()===+m[2]-1&&d.getDate()===+m[1]?m[3]+'-'+m[2]+'-'+m[1]:''}return''}
+function excelCommit(cell){
+  const row=cell.closest('tr[data-eid]'),id=row&&row.dataset.eid;if(!id)return;
+  const task=id.startsWith('E'),target=task?db.erledigung.find(y=>'E'+y.id===id):db.ereignis.find(y=>y.id===id),col=cell.dataset.excelCol;
+  if(!target)return;
+  const value=col==='titel'?(cell.querySelector('[data-excel-value]')||cell).textContent.trim():cell.textContent.trim();
+  let invalid='';
+  if(col==='titel'){if(!value)invalid='Der Titel darf nicht leer sein.';else target.titel=value}
+  else if(col==='datum'){
+    const parts=task?value.split(/\s+–\s+/):[value],a=excelDatum(parts[0]),b=excelDatum(parts[1]||parts[0]);
+    if(!a||!b||b<a)invalid='Datum bitte als TT.MM.JJJJ oder JJJJ-MM-TT eingeben; bei Aufgaben ist auch ein Von–Bis-Zeitraum möglich.';
+    else if(task){target.datum=a;target.erledigen_bis=b}else target.datum=a;
+  }
+  else if(col==='zeit'){
+    const m=/^\s*((?:[01]\d|2[0-3]):[0-5]\d)?\s*(?:[-–]\s*((?:[01]\d|2[0-3]):[0-5]\d))?\s*$/.exec(value);
+    if(!m||(!m[1]&&m[2])||(m[1]&&m[2]&&m[2]<=m[1]))invalid='Zeit bitte als HH:MM oder HH:MM-HH:MM eingeben (Ende nach Beginn).';
+    else{target.von=m[1]||'';target.bis=m[2]||''}
+  }
+  else if(col==='fach'){
+    const f=value?db.fach.find(x=>x.id.toLowerCase()===value.toLowerCase()||(x.name||'').toLowerCase()===value.toLowerCase()||(x.kurzname||'').toLowerCase()===value.toLowerCase()):null;
+    if(value&&!f)invalid='Fach bitte mit dem vorhandenen Namen, Kurznamen oder der ID eingeben.';else target.fach_id=f?f.id:null;
+  }
+  else if(col==='art'&&!task){const v=[...new Set([...arten(),target.art])].find(x=>x.toLowerCase()===value.toLowerCase());if(!v)invalid='Art bitte aus den vorhandenen Terminarten wählen.';else target.art=v}
+  if(invalid){render();alert(invalid);return}
+  save();
+}
+document.addEventListener('focusout',ev=>{const cell=ev.target.closest('td[data-excel-col]');if(!cell||!document.body.classList.contains('excel-mode')||localStorage.getItem('sp2-excel-mode-'+prof().id)!=='1')return;excelCommit(cell)},true);
 document.addEventListener('change',ev=>{if(ev.target.id!=='kal-von'&&ev.target.id!=='kal-bis')return;const z=zeitfenster(),v=Number(ev.target.value);if(ev.target.id==='kal-von'){z.von=v;if(z.bis<=z.von)z.bis=Math.min(24,z.von+1)}else{z.bis=v;if(z.bis<=z.von)z.von=Math.max(0,z.bis-1)}localStorage.setItem(KALZEIT(),JSON.stringify(z));render()});
 document.addEventListener('click',ev=>{
   if(ev.target.closest('#mb,#art'))requestAnimationFrame(()=>{const b=$('#mx');if(b&&!$('#ov').hidden)b.focus()});
