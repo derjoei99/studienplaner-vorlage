@@ -85,18 +85,24 @@ document.addEventListener('visibilitychange',function(){if(document.visibilitySt
 if(anbieter())setTimeout(function(){abgleich(true)},1500);
 function trennen(){pause=false;['sync-anbieter','sync-dbx-rt','sync-hash','sync-rmod'].forEach(function(k){L.removeItem(k)});gT=null;msg='Verbindung getrennt. Die Cloud-Datei bleibt bestehen.';zeigen()}
 function zeigen(){var m=ov.querySelector('#sym');if(m)m.textContent=msg;var s=ov.querySelector('#sys');if(s){var P=anbieter();s.textContent=P?'Verbunden mit '+P.name:'Nicht verbunden'}}
+var st=document.createElement('style');
+st.textContent='#sy{margin:20px 0 110px}#sy h3{margin:18px 0 4px}#sy input{display:block;width:100%;box-sizing:border-box;margin:6px 0}#sy .rw{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}#sy details{margin:6px 0}#sy summary{cursor:pointer;opacity:.8}#sy code{word-break:break-all}#sy p{margin:6px 0}#sys{font-weight:600}';
+document.head.appendChild(st);
 function einfuegen(){if(ov.querySelector('#sy')||!ov.querySelector('#mx'))return;
   var d=document.createElement('div');d.id='sy';
-  d.innerHTML='<h2>Cloud-Sync</h2><p id="sys"></p><p>Gleicht alle Planerdaten automatisch (beim Öffnen und nach Änderungen) mit deinem eigenen Dropbox- oder Google-Drive-Konto ab. Die Datei liegt in einem App-Ordner, der nur f\u00fcr diese App sichtbar ist.</p>'
-  +'<h3>Dropbox</h3><input id="sydk" placeholder="App key" autocomplete="off"><button id="sydc" type="button">Mit Dropbox verbinden</button><p><small>Redirect-URI in der Dropbox-App eintragen: <code id="syr"></code></small></p>'
-  +'<h3>Google Drive</h3><input id="sygk" placeholder="Client-ID" autocomplete="off"><button id="sygc" type="button">Mit Google verbinden</button><p><small>Autorisierter JavaScript-Ursprung: <code id="syo"></code></small></p>'
-  +'<p><button id="syab" type="button">Jetzt abgleichen</button> <button id="syat" type="button">Trennen</button></p><p id="sym"></p>';
+  d.innerHTML='<h2>Cloud-Sync</h2><p id="sys"></p><p><small>Gleicht deine Planerdaten automatisch mit deinem eigenen Dropbox- oder Google-Drive-Konto ab. Die Datei liegt in einem App-Ordner, der nur f\u00fcr diese App sichtbar ist.</small></p>'
+  +'<div class="rw"><button id="syab" type="button">Jetzt abgleichen</button><button id="syat" type="button">Trennen</button></div><p id="sym"></p>'
+  +'<h3>Dropbox</h3><input id="sydk" placeholder="App key" autocomplete="off"><div class="rw"><button id="sydc" type="button">Mit Dropbox verbinden</button></div>'
+  +'<details><summary>Einrichtung</summary><p><small>Redirect-URI in der Dropbox-App eintragen:<br><code id="syr"></code></small></p></details>'
+  +'<h3>Google Drive</h3><input id="sygk" placeholder="Client-ID" autocomplete="off"><div class="rw"><button id="sygc" type="button">Mit Google verbinden</button></div>'
+  +'<details><summary>Einrichtung</summary><p><small>Autorisierten JavaScript-Ursprung eintragen:<br><code id="syo"></code></small></p></details>';
   ov.appendChild(d);
   d.querySelector('#sydk').value=L.getItem('sync-dbx-key')||'';d.querySelector('#sygk').value=L.getItem('sync-g-id')||'';
   d.querySelector('#syr').textContent=DR;d.querySelector('#syo').textContent=location.origin;zeigen()}
 function nextcloudWeg(){['cu','pw','cl'].forEach(function(i){var e=ov.querySelector('#'+i);if(e)e.remove()});
   Array.prototype.slice.call(ov.querySelectorAll('.r,p')).forEach(function(e){var t=(e.textContent||'').trim();
-    if(t.indexOf('Excel aus eigener Cloud')===0||t==='Oder aus deiner eigenen Cloud (optional):')e.remove()})}
+    if(t.indexOf('Excel aus eigener Cloud')===0||t==='Oder aus deiner eigenen Cloud (optional):')e.remove()});
+  var dm=ov.querySelector('#dm'),sy=ov.querySelector('#sy');if(dm&&sy&&dm.nextElementSibling!==sy)dm.after(sy)}
 L.removeItem('planer-cloud');L.removeItem('sp2-cloud-url');
 new MutationObserver(function(){einfuegen();setTimeout(nextcloudWeg,50)}).observe(ov,{childList:true});
 ov.addEventListener('input',function(e){var t=e.target;if(t.id==='sydk')L.setItem('sync-dbx-key',t.value.trim());else if(t.id==='sygk'){L.setItem('sync-g-id',t.value.trim());if(t.value.trim())gLoad().catch(function(){})}});
