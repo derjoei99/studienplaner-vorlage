@@ -82,7 +82,28 @@ function finde(db,id){
   var j=(db.ereignis||[]).findIndex(function(y){return y.id===id});
   return j>=0?{arr:db.ereignis,i:j,erl:false}:null;
 }
+function escHtml(value){return String(value==null?'':value).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
+function validDate(value){if(!/^\d{4}-\d{2}-\d{2}$/.test(value))return false;var d=new Date(value+'T00:00:00Z');return !isNaN(d.getTime())&&d.toISOString().slice(0,10)===value}
+function listOptions(values,current,placeholder){
+  var list=Array.isArray(values)?values.map(String):[];current=String(current||'');
+  if(current&&list.indexOf(current)<0)list.unshift(current);
+  return '<option value="">'+escHtml(placeholder)+'</option>'+list.map(function(value){return '<option value="'+escHtml(value)+'"'+(value===current?' selected':'')+'>'+escHtml(value)+'</option>'}).join('');
+}
+function editErledigung(e,id,db){
+  var dialog=$('#sp2-erl-editor');
+  if(!dialog){
+    dialog=document.createElement('dialog');dialog.id='sp2-erl-editor';document.body.appendChild(dialog);
+    var style=document.createElement('style');style.textContent='#sp2-erl-editor{width:min(460px,calc(100vw - 28px));max-height:90vh;border:0;border-radius:16px;padding:20px;color:var(--text,#222);background:var(--card,#fff);box-shadow:0 12px 48px #0004}#sp2-erl-editor::backdrop{background:#0007}#sp2-erl-editor form{display:grid;gap:12px}#sp2-erl-editor h2{margin:0 0 4px;font-size:1.2rem}#sp2-erl-editor label{display:grid;gap:5px;font-size:.92rem}#sp2-erl-editor input,#sp2-erl-editor select{box-sizing:border-box;width:100%;min-height:42px;padding:8px;border:1px solid #8886;border-radius:8px;background:var(--bg,#fff);color:inherit}#sp2-erl-editor .sp2-edit-dates{display:grid;grid-template-columns:1fr 1fr;gap:10px}#sp2-erl-editor .sp2-edit-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:4px}#sp2-erl-editor button{min-height:42px;padding:8px 14px;border-radius:8px}';document.head.appendChild(style);
+  }
+  var fach=db.fach||[],fachId=String(e.fach_id||''),fachOptions='<option value="">Keine Zuordnung</option>';
+  if(fachId&&!fach.some(function(f){return String(f.id)===fachId}))fachOptions+='<option value="'+escHtml(fachId)+'" selected>Unbekannte Zuordnung ('+escHtml(fachId)+')</option>';
+  fachOptions+=fach.map(function(f){var id=String(f.id);return '<option value="'+escHtml(id)+'"'+(id===fachId?' selected':'')+'>'+escHtml(f.name||id)+'</option>'}).join('');
+  var listen=(db.einstellung&&db.einstellung.listen)||{},kategorien=listen.kategorie||['Abgabe','Prüfung','Lernen','Sonstiges'],bereiche=listen.bereich||['Hausaufgabe','Lektüre','Projekt','Prüfungsvorbereitung','Sonstiges'];
+  dialog.innerHTML='<form id="sp2-erl-form" data-id="'+escHtml(id)+'"><h2>Erledigung bearbeiten</h2><label>Titel<input name="titel" required value="'+escHtml(e.titel||'')+'"></label><div class="sp2-edit-dates"><label>Von<input type="date" name="datum" required value="'+escHtml(e.datum||e.erledigen_bis||'')+'"></label><label>Bis<input type="date" name="erledigen_bis" required value="'+escHtml(e.erledigen_bis||e.datum||'')+'"></label></div><label>Fach / Modul<select name="fach_id">'+fachOptions+'</select></label><label>Kategorie<select name="kategorie">'+listOptions(kategorien,e.kategorie,'Keine Kategorie')+'</select></label><label>Art / Bereich<select name="bereich">'+listOptions(bereiche,e.bereich,'Kein Bereich')+'</select></label><div class="sp2-edit-actions"><button type="button" data-erl-cancel>Abbrechen</button><button type="submit">Speichern</button></div></form>';
+  if(typeof dialog.showModal==='function')dialog.showModal();else dialog.setAttribute('open','');
+}
 document.addEventListener('click',function(ev){
+  var cancel=ev.target.closest('[data-erl-cancel]');if(cancel){var dlg=cancel.closest('dialog');if(dlg&&dlg.open)dlg.close();return}
   var b=ev.target.closest('[data-del],[data-ed]');if(!b)return;
   var del=b.hasAttribute('data-del'),id=b.getAttribute(del?'data-del':'data-ed');
   var db=dbl();if(!db)return;
@@ -92,20 +113,24 @@ document.addEventListener('click',function(ev){
     if(!confirm('Eintrag "'+(e.titel||'')+'" l\u00f6schen?'))return;
     f.arr.splice(f.i,1);
   }else{
+    if(f.erl){editErledigung(e,id,db);return}
     var t=prompt('Titel',e.titel||'');if(t===null||!t.trim())return;
-    if(f.erl){
-      var a=prompt('Von (JJJJ-MM-TT)',e.datum||e.erledigen_bis||'');if(a===null)return;
-      var b=prompt('Bis (JJJJ-MM-TT)',e.erledigen_bis||e.datum||a);if(b===null)return;
-      if(!/^\d{4}-\d{2}-\d{2}$/.test(a)||!/^\d{4}-\d{2}-\d{2}$/.test(b)||isNaN(Date.parse(a))||isNaN(Date.parse(b))||b<a){alert('Bitte einen gültigen Zeitraum eingeben; Bis muss am oder nach Von liegen.');return}
-      e.titel=t.trim();e.datum=a;e.erledigen_bis=b;
-    }else{
-      var d=prompt('Datum (JJJJ-MM-TT)',e.datum||'');
-      if(d===null||!/^\d{4}-\d{2}-\d{2}$/.test(d)||isNaN(Date.parse(d))){alert('Bitte das Datum so eingeben: 2026-12-31');return}
-      e.titel=t.trim();e.datum=d;
-    }
+    var d=prompt('Datum (JJJJ-MM-TT)',e.datum||'');
+    if(d===null||!validDate(d)){alert('Bitte das Datum so eingeben: 2026-12-31');return}
+    e.titel=t.trim();e.datum=d;
   }
   localStorage.setItem(key(),JSON.stringify(db));
   try{sessionStorage.setItem('sp2-seite',String(window.SP?window.SP.seite:0))}catch(x){}
   location.reload();
+});
+document.addEventListener('submit',function(ev){
+  var form=ev.target;if(form.id!=='sp2-erl-form')return;ev.preventDefault();
+  var title=form.elements.titel.value.trim(),from=form.elements.datum.value,to=form.elements.erledigen_bis.value;
+  if(!title||!validDate(from)||!validDate(to)||to<from){alert('Bitte Titel und gültigen Zeitraum eingeben; Bis muss am oder nach Von liegen.');return}
+  var db=dbl(),f=db&&finde(db,form.getAttribute('data-id'));if(!f||!f.erl){alert('Diese Erledigung wurde nicht gefunden.');return}
+  var e=f.arr[f.i];e.titel=title;e.datum=from;e.erledigen_bis=to;e.fach_id=form.elements.fach_id.value||null;e.kategorie=form.elements.kategorie.value||'';e.bereich=form.elements.bereich.value||'';
+  localStorage.setItem(key(),JSON.stringify(db));
+  try{sessionStorage.setItem('sp2-seite',String(window.SP?window.SP.seite:0))}catch(x){}
+  var dialog=$('#sp2-erl-editor');if(dialog&&dialog.open)dialog.close();location.reload();
 });
 })();

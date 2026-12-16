@@ -138,11 +138,12 @@ document.addEventListener('click',ev=>{
   w.insertAdjacentHTML('afterend',`<div class="ag-det"><b>${esc(e.titel)}</b><br>${esc(e.datum)} ${esc(e.von)}${e.bis?'-'+esc(e.bis):''}${fa?' · '+esc(fa.name):''} · ${esc(st)}<br><button data-ed="${q}">✎ Bearbeiten</button> <button data-del="${q}">🗑 Löschen</button></div>`);
 });
 document.addEventListener('click',ev=>{
-  const b=ev.target.closest('[data-ed]');
+  const b=ev.target.closest('.ag-det [data-ed]');
   if(!b)return;
-  ev.stopPropagation();ev.preventDefault();
   const id=b.getAttribute('data-ed'),db=laden(),f=db&&finde(db,id);
   if(!f)return;
+  if(f.erl)return;
+  ev.stopPropagation();ev.preventDefault();
   const e=f.e,feld=f.erl?'erledigen_bis':'datum';
   const t=prompt('Titel',e.titel||'');if(t===null||!t.trim())return;
   const d=prompt('Datum (JJJJ-MM-TT)',e[feld]||e.datum||'');

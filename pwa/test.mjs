@@ -26,6 +26,10 @@ ok('Lernlast Tages- und Fachsumme',[ll.tage.find(x=>x.datum==='2026-12-07').gepl
 ok('Lernlast markiert abgegebene Zeit als erledigt',[ll.tage.find(x=>x.datum==='2026-12-08').geplant,ll.tage.find(x=>x.datum==='2026-12-08').erledigt],[2,2]);
 const kategorie=C.events({ereignis:[],erledigung:[{id:'nonuni',datum:'2026-12-08',erledigen_bis:'2026-12-11',titel:'Arzttermin',kategorie:'Gesundheit & Arzt',bereich:'Arzttermin'}]})[0];
 ok('Erledigungs-Kategorie und Bereich bleiben erhalten',[kategorie.kategorie,kategorie.bereich],['Gesundheit & Arzt','Arzttermin']);
+const zugeordnet=C.events({ereignis:[],erledigung:[{id:'zugeordnet',datum:'2026-12-08',erledigen_bis:'2026-12-11',titel:'Abgabe',fach_id:'F-MODUL'}]})[0];
+ok('Erledigungs-Fachzuordnung bleibt beim Rendern erhalten',zugeordnet.fach_id,'F-MODUL');
+const ohneFach=C.events({ereignis:[],erledigung:[{id:'ohne-fach',datum:'2026-12-08',erledigen_bis:'2026-12-11',titel:'Ohne Zuordnung',fach_id:null}]})[0];
+ok('Erledigung ohne Fach bleibt unzugeordnet',ohneFach.fach_id,null);
 ok('naechster',C.naechster(evs,J).id,'E1');ok('naechste Abgabe',C.naechster(evs,J,'Abgabe'),null);
 ok('Serie',C.serie({id:'x',datum:'2026-12-12'},'2027-01-16',6).length,6);
 ok('Pruefblatt Kurzname',C.pruefblatt(db,evs).some(f=>f.fehler==='Kurzname fehlt'),true);
