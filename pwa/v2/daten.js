@@ -18,8 +18,7 @@ if(seite0!==null){
   },100);
 }
 
-// Kein Cloud-Abgleich mehr: gespeicherten Zugang loeschen und die Cloud-Zeile aus dem Menue entfernen
-try{localStorage.removeItem('planer-cloud');localStorage.removeItem('sp2-cloud-url')}catch(e){}
+// Alte Cloud-Zeile aus dem Menue entfernen; vorhandene Schluessel und Zugangsdaten unangetastet lassen.
 function cloudWeg(){
   var cu=$('#cu');if(!cu)return;
   var r=cu.closest('.r');
@@ -94,9 +93,16 @@ document.addEventListener('click',function(ev){
     f.arr.splice(f.i,1);
   }else{
     var t=prompt('Titel',e.titel||'');if(t===null||!t.trim())return;
-    var feld=f.erl?'erledigen_bis':'datum',d=prompt('Datum (JJJJ-MM-TT)',e[feld]||e.datum||'');
-    if(d===null||!/^\d{4}-\d{2}-\d{2}$/.test(d)||isNaN(Date.parse(d))){alert('Bitte das Datum so eingeben: 2026-12-31');return}
-    e.titel=t.trim();e[feld]=d;if(f.erl)e.datum=d;
+    if(f.erl){
+      var a=prompt('Von (JJJJ-MM-TT)',e.datum||e.erledigen_bis||'');if(a===null)return;
+      var b=prompt('Bis (JJJJ-MM-TT)',e.erledigen_bis||e.datum||a);if(b===null)return;
+      if(!/^\d{4}-\d{2}-\d{2}$/.test(a)||!/^\d{4}-\d{2}-\d{2}$/.test(b)||isNaN(Date.parse(a))||isNaN(Date.parse(b))||b<a){alert('Bitte einen gültigen Zeitraum eingeben; Bis muss am oder nach Von liegen.');return}
+      e.titel=t.trim();e.datum=a;e.erledigen_bis=b;
+    }else{
+      var d=prompt('Datum (JJJJ-MM-TT)',e.datum||'');
+      if(d===null||!/^\d{4}-\d{2}-\d{2}$/.test(d)||isNaN(Date.parse(d))){alert('Bitte das Datum so eingeben: 2026-12-31');return}
+      e.titel=t.trim();e.datum=d;
+    }
   }
   localStorage.setItem(key(),JSON.stringify(db));
   try{sessionStorage.setItem('sp2-seite',String(window.SP?window.SP.seite:0))}catch(x){}

@@ -4,7 +4,7 @@ export const parse=(d,t)=>{const[y,m,da]=d.split('-').map(Number);const[h,mi]=(t
 export const beginn=e=>parse(e.verschoben_auf&&e.status_eingabe==='verschoben'?e.datum:e.datum,e.von||'00:00');
 export const ende=e=>e.frist?parse(e.frist,'23:59'):e.bis?parse(e.bis_datum||e.datum,e.bis):parse(e.datum,'23:59');
 export function events(db){
-  const abgeleitet=(db.erledigung||[]).map(x=>({id:'E'+x.id,datum:x.datum||x.erledigen_bis,von:x.von||'',bis:x.bis||'',fach_id:x.fach_id,titel:x.titel,art:'Planung',status_eingabe:x.status_eingabe||'offen',verschoben_auf:'',quelle:'Erledigung',notiz:'',frist:x.erledigen_bis||''}));
+  const abgeleitet=(db.erledigung||[]).map(x=>({...x,id:'E'+x.id,datum:x.datum||x.erledigen_bis,von:x.von||'',bis:x.bis||'',fach_id:x.fach_id,titel:x.titel,art:'Planung',status_eingabe:x.status_eingabe||'offen',verschoben_auf:'',quelle:x.quelle||'Erledigung',notiz:x.notiz||'',frist:x.erledigen_bis||''}));
   return [...db.ereignis,...abgeleitet].sort((a,b)=>beginn(a)-beginn(b));
 }
 export function anzeigeStatus(e,jetzt,s){
@@ -43,6 +43,20 @@ export function wochenstunden(evs){
     const h=(ende(e)-beginn(e))/36e5;const d=parse(e.datum);const wd=(d.getDay()+6)%7;
     const k=iso(new Date(d.getFullYear(),d.getMonth(),d.getDate()-wd));w[k]=(w[k]||0)+h}
   return w;
+}
+export function lernlast(evs,von,bis){
+  const tage=[];for(let d=parse(von);iso(d)<=bis;d=new Date(d.getFullYear(),d.getMonth(),d.getDate()+1))tage.push({datum:iso(d),geplant:0,erledigt:0});
+  const day=new Map(tage.map(x=>[x.datum,x])),fach=new Map();
+  for(const e of evs){
+    if(e.art==='Planung'||!e.fach_id||!e.datum||e.datum<von||e.datum>bis||!e.von||!e.bis||['abgesagt','verschoben'].includes(e.status_eingabe))continue;
+    const a=parse(e.datum,e.von),b=parse(e.bis_datum||e.datum,e.bis),h=(b-a)/36e5;if(!(h>0)||!day.has(e.datum))continue;
+    const done=['erledigt','abgegeben'].includes(e.status_eingabe),f=fach.get(e.fach_id)||{fach_id:e.fach_id,geplant:0,erledigt:0};
+    f.geplant+=h;if(done)f.erledigt+=h;fach.set(e.fach_id,f);
+    day.get(e.datum).geplant+=h;if(done)day.get(e.datum).erledigt+=h;
+  }
+  const round=x=>Math.round(x*100)/100,faecher=[...fach.values()].map(x=>({...x,geplant:round(x.geplant),erledigt:round(x.erledigt)}));
+  tage.forEach(x=>{x.geplant=round(x.geplant);x.erledigt=round(x.erledigt)});
+  return{tage,faecher,geplant:round(faecher.reduce((a,x)=>a+x.geplant,0)),erledigt:round(faecher.reduce((a,x)=>a+x.erledigt,0))};
 }
 export function fortschritt(db,evs,jetzt,s){
   return db.fach.slice().sort((a,b)=>a.reihenfolge-b.reihenfolge).map(f=>{

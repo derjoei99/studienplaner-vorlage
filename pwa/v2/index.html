@@ -7,30 +7,30 @@
   <title>Studienplaner</title>
   <link rel="stylesheet" href="style.css">
   <style>#ov{padding-bottom:180px}</style>
-  <script src="theme.js"></script>
 </head>
 <body>
   <header>
-    <button id="mb" aria-label="Menü öffnen" aria-controls="ov" aria-expanded="false">⋯</button>
+    <button id="mb" aria-label="Einstellungen öffnen" aria-controls="ov" aria-expanded="false">☰</button>
     <h1>Studienplaner</h1>
-    <button id="art"></button>
+    <button id="art" aria-label="Weitere Bereiche öffnen" aria-controls="ov" aria-expanded="false">⋯</button>
   </header>
   <main></main>
   <div id="ov" hidden role="dialog" aria-modal="true" aria-label="Menü"></div>
   <footer><button id="pv">&lt;</button><div id="mid"><b id="lab"></b><div id="dots"></div></div><button id="nx">&gt;</button></footer>
   <script>
     document.addEventListener('click',function(e){var o=document.getElementById('ov');if(!o.hidden&&!e.target.closest('#ov,#mb,#art,#insel'))o.hidden=true},true);
-    document.addEventListener('keydown',function(e){if(e.key==='Escape'){var o=document.getElementById('ov');if(o&&!o.hidden){o.hidden=true;var b=document.getElementById('mb');if(b)b.focus()}}});
+    document.addEventListener('keydown',function(e){if(e.key==='Escape'){var o=document.getElementById('ov');if(o&&!o.hidden){var b=document.getElementById(o.dataset.mode==='more'?'art':'mb');o.hidden=true;if(b)b.focus()}}});
   </script>
   <script src="tabellen.js"></script>
   <script src="sortieren.js"></script>
   <script src="export.js"></script>
   <script src="menue.js"></script>
-  <script src="sync.js"></script>
+  <script src="sync.js?v=22"></script>
   <script src="start.js"></script>
   <script type="module" src="app.js"></script>
+  <script type="module" src="theme.js?v=21"></script>
   <script type="module" src="zusatz.js"></script>
-  <script src="daten.js"></script>
+  <script src="daten.js?v=22"></script>
   <script type="module" src="ansichten.js"></script>
   <script type="module" src="tabs.js"></script>
   <script type="module" src="timer.js"></script>

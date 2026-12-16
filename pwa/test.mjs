@@ -4,8 +4,28 @@ let failed=0;
 const db=JSON.parse(fs.readFileSync('data/beispiel.json'));const s=db.einstellung;const J=new Date(2026,11,12,10,0);
 const evs=C.events(db);const st=id=>C.anzeigeStatus(evs.find(e=>e.id===id),J,s);
 const ok=(n,a,b)=>{const pass=JSON.stringify(a)===JSON.stringify(b);console.log(pass?'OK  ':'FAIL',n,JSON.stringify(a),JSON.stringify(b));if(!pass)failed++};
+const ranged=C.events({ereignis:[],erledigung:[{id:'range',titel:'Zeitraum',datum:'2026-12-08',erledigen_bis:'2026-12-11',status_eingabe:'offen'}]})[0];
+ok('Erledigung Von-bis bleibt erhalten',[ranged.datum,ranged.frist,C.iso(C.ende(ranged))],['2026-12-08','2026-12-11','2026-12-11']);
+const legacy=C.events({ereignis:[],erledigung:[{id:'legacy',titel:'Alt',erledigen_bis:'2026-12-14'}]})[0];
+ok('Alte Erledigung mit nur einem Datum kompatibel',[legacy.datum,legacy.frist],['2026-12-14','2026-12-14']);
 ok('T1 erledigt',st('T1'),'erledigt');ok('T2 in Arbeit',st('T2'),'in Arbeit');ok('T4 überfällig',st('T4'),'überfällig');ok('T5 offen',st('T5'),'offen');
 ok('E1 in Arbeit',st('E1'),'in Arbeit');
+const ll=C.lernlast([
+  {datum:'2026-12-07',von:'09:00',bis:'11:00',fach_id:'F1',art:'Vor Ort',status_eingabe:'offen'},
+  {datum:'2026-12-07',von:'13:00',bis:'14:30',fach_id:'F1',art:'Online',status_eingabe:'erledigt'},
+  {datum:'2026-12-08',von:'10:00',bis:'12:00',fach_id:'F2',art:'Vor Ort',status_eingabe:'abgegeben'},
+  {datum:'2026-12-07',von:'08:00',bis:'10:00',fach_id:'F1',art:'Planung',status_eingabe:'offen'},
+  {datum:'2026-12-07',von:'08:00',bis:'10:00',fach_id:'F1',art:'Vor Ort',status_eingabe:'abgesagt'},
+  {datum:'2026-12-07',von:'08:00',bis:'10:00',fach_id:'F1',art:'Vor Ort',status_eingabe:'verschoben'},
+  {datum:'2026-12-07',von:'08:00',bis:'10:00',fach_id:null,art:'Vor Ort',status_eingabe:'offen'},
+  {datum:'2026-12-07',von:'08:00',fach_id:'F1',art:'Vor Ort',status_eingabe:'offen'},
+  {datum:'2026-12-14',von:'09:00',bis:'12:00',fach_id:'F1',art:'Vor Ort',status_eingabe:'offen'}
+],'2026-12-07','2026-12-13');
+ok('Lernlast geplante und erledigte Stunden',[ll.geplant,ll.erledigt],[5.5,3.5]);
+ok('Lernlast Tages- und Fachsumme',[ll.tage.find(x=>x.datum==='2026-12-07').geplant,ll.tage.find(x=>x.datum==='2026-12-07').erledigt,ll.faecher.find(x=>x.fach_id==='F1').geplant,ll.faecher.find(x=>x.fach_id==='F1').erledigt],[3.5,1.5,3.5,1.5]);
+ok('Lernlast markiert abgegebene Zeit als erledigt',[ll.tage.find(x=>x.datum==='2026-12-08').geplant,ll.tage.find(x=>x.datum==='2026-12-08').erledigt],[2,2]);
+const kategorie=C.events({ereignis:[],erledigung:[{id:'nonuni',datum:'2026-12-08',erledigen_bis:'2026-12-11',titel:'Arzttermin',kategorie:'Gesundheit & Arzt',bereich:'Arzttermin'}]})[0];
+ok('Erledigungs-Kategorie und Bereich bleiben erhalten',[kategorie.kategorie,kategorie.bereich],['Gesundheit & Arzt','Arzttermin']);
 ok('naechster',C.naechster(evs,J).id,'E1');ok('naechste Abgabe',C.naechster(evs,J,'Abgabe'),null);
 ok('Serie',C.serie({id:'x',datum:'2026-12-12'},'2027-01-16',6).length,6);
 ok('Pruefblatt Kurzname',C.pruefblatt(db,evs).some(f=>f.fehler==='Kurzname fehlt'),true);

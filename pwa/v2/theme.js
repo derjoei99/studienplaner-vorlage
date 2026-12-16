@@ -74,10 +74,9 @@ function bind(){
   show(apply(T));
 }
 var mounted=false;
-function mount(){if(mounted)return;mounted=true;var ov=document.getElementById('ov');if(!ov)return;
-  function update(){var t=ov.querySelector('.tiles');if(t&&!document.getElementById('th')){t.insertAdjacentHTML('afterend',ui());bind()}}
-  new MutationObserver(update).observe(ov,{childList:true,subtree:true});update();
-}
+function update(ov){if(ov.dataset.mode==='settings'&&!ov.querySelector('#th')){var d=ov.querySelector('#dm');if(d)d.insertAdjacentHTML('afterend',ui());else ov.insertAdjacentHTML('beforeend',ui());bind()}}
+function mount(){var ov=document.getElementById('ov');if(!ov)return;if(!mounted){mounted=true;new MutationObserver(function(){var current=document.getElementById('ov');if(current)update(current)}).observe(document.documentElement,{childList:true,subtree:true})}update(ov)}
 document.addEventListener('DOMContentLoaded',mount);
-if(document.readyState!=='loading')mount();
+window.addEventListener('load',mount);
+mount();
 })();

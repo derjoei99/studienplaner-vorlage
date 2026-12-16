@@ -88,7 +88,7 @@ function zeigen(){var m=ov.querySelector('#sym');if(m)m.textContent=msg;var s=ov
 var st=document.createElement('style');
 st.textContent='#sy{margin:20px 0 110px}#sy h3{margin:18px 0 4px}#sy input{display:block;width:100%;box-sizing:border-box;margin:6px 0}#sy .rw{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}#sy details{margin:6px 0}#sy summary{cursor:pointer;opacity:.8}#sy code{word-break:break-all}#sy p{margin:6px 0}#sys{font-weight:600}';
 document.head.appendChild(st);
-function einfuegen(){if(ov.querySelector('#sy')||!ov.querySelector('#mx'))return;
+function einfuegen(){if(ov.dataset.mode!=='settings'||ov.querySelector('#sy')||!ov.querySelector('#mx'))return;
   var d=document.createElement('div');d.id='sy';
   d.innerHTML='<h2>Cloud-Sync</h2><p id="sys"></p><p><small>Gleicht deine Planerdaten automatisch mit deinem eigenen Dropbox- oder Google-Drive-Konto ab. Die Datei liegt in einem App-Ordner, der nur f\u00fcr diese App sichtbar ist.</small></p>'
   +'<div class="rw"><button id="syab" type="button">Jetzt abgleichen</button><button id="syat" type="button">Trennen</button></div><p id="sym"></p>'
@@ -103,7 +103,6 @@ function nextcloudWeg(){['cu','pw','cl'].forEach(function(i){var e=ov.querySelec
   Array.prototype.slice.call(ov.querySelectorAll('.r,p')).forEach(function(e){var t=(e.textContent||'').trim();
     if(t.indexOf('Excel aus eigener Cloud')===0||t==='Oder aus deiner eigenen Cloud (optional):')e.remove()});
   var dm=ov.querySelector('#dm'),sy=ov.querySelector('#sy');if(dm&&sy&&dm.nextElementSibling!==sy)dm.after(sy)}
-L.removeItem('planer-cloud');L.removeItem('sp2-cloud-url');
 new MutationObserver(function(){einfuegen();setTimeout(nextcloudWeg,50)}).observe(ov,{childList:true});
 ov.addEventListener('input',function(e){var t=e.target;if(t.id==='sydk')L.setItem('sync-dbx-key',t.value.trim());else if(t.id==='sygk'){L.setItem('sync-g-id',t.value.trim());if(t.value.trim())gLoad().catch(function(){})}});
 ov.addEventListener('click',function(e){var t=e.target;

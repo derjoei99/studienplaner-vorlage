@@ -2,7 +2,7 @@
 const norm=s=>String(s??'').toLowerCase().replace(/[^a-z0-9äöüß]/g,'');
 const A={
   datum:['datum','tag'],von:['von','beginn','start','uhrzeitvon'],bis:['bis','ende','uhrzeitbis'],
-  titel:['termin','titel','bezeichnung'],art:['art','terminart'],status:['status','statuseingabe'],
+  titel:['termin','titel','bezeichnung'],art:['art','terminart'],status:['status','statuseingabe','statusaktuell'],
   override:['override','statusoverride'],verschoben_auf:['verschobenauf'],notiz:['notiz','anmerkung','bemerkung'],
   name:['vollername','name','fach','lehrveranstaltung','lv'],kurzname:['kurzform','kurzname','kurz'],
   ects:['ects','punkte'],typ:['lvtyp','typ'],semester:['sem','semester'],modul:['modul'],modus:['prüfungsmodus','pruefungsmodus'],
@@ -30,9 +30,10 @@ export function toTime(v){
   if(typeof v==='number'){const t=Math.round((v%1)*1440);return `${String(Math.floor(t/60)).padStart(2,'0')}:${String(t%60).padStart(2,'0')}`}
   const m=String(v).match(/(\d{1,2})[:.](\d{2})/);return m?`${m[1].padStart(2,'0')}:${m[2]}`:'';
 }
-const mapStatus=s=>{const t=String(s??'').trim().toLowerCase();return t==='besucht'?'erledigt':['erledigt','abgesagt','verschoben'].includes(t)?t:'offen'};
+const mapStatus=s=>{const t=String(s??'').trim().toLocaleLowerCase('de-AT');return t==='besucht'?'erledigt':({'offen':'offen','in arbeit':'in Arbeit','abgegeben':'abgegeben','erledigt':'erledigt','abgesagt':'abgesagt','verschoben':'verschoben','überfällig':'überfällig','ueberfaellig':'überfällig'}[t]||'offen')};
 const FARBEN=['#2F5597','#7030A0','#BF8F00','#2E75B6','#833C0B','#375623','#7B7B7B','#C55A11'];
 const cell=(r,h,k)=>{const i=col(h,k);return i>=0?r[i]:''};
+const statusValue=(r,h)=>{const override=String(cell(r,h,'override')??'').trim();return mapStatus(override||cell(r,h,'status'))};
 export function mapWorkbook(sheets,listen){
   const out={semester:[],fach:[],ereignis:[],erledigung:[],note:[],einstellung:{},hinweise:[]};
   const kurz=new Map();
@@ -87,7 +88,7 @@ export function mapWorkbook(sheets,listen){
       derived.add([datum,von,bis,bereich].join('|'));
       const aus=String(cell(r,h.h,'aus')).trim(),genau=String(cell(r,h.h,'genau')).trim();
       out.erledigung.push({id:'X'+(++n),titel:[aus,genau].filter(Boolean).join(' – '),datum,erledigen_bis:toIso(cell(r,h.h,'erledigen_bis')),bereich,kategorie:String(cell(r,h.h,'kategorie')).trim(),
-        fach_id:fachId(cell(r,h.h,'fuer')||aus),von,bis,status_eingabe:mapStatus(cell(r,h.h,h.h.some(x=>A.override.includes(norm(x)))?'override':'status'))});
+        fach_id:fachId(cell(r,h.h,'fuer')||aus),von,bis,status_eingabe:statusValue(r,h.h)});
     }
     out.hinweise.push(`Erledigungen in Blatt ${sn}: ${n}`);
   }
@@ -108,7 +109,7 @@ export function mapWorkbook(sheets,listen){
       const k=[datum,von,titel].join('|');if(gesehen.has(k))continue;gesehen.add(k);
       if(art&&listen&&!listen.art.includes(art))out.hinweise.push(`Unbekannte Art \"${art}\" am ${datum}`);
       out.ereignis.push({id:'X'+datum+'-'+(++n),datum,von,bis,fach_id:fachId(titel),titel,art,
-        status_eingabe:mapStatus(cell(r,h.h,hasOv?'override':'status')),verschoben_auf:toIso(cell(r,h.h,'verschoben_auf')),quelle:'Excel-Import',notiz:'',serie_id:'',ext_uid:''});
+        status_eingabe:statusValue(r,h.h),verschoben_auf:toIso(cell(r,h.h,'verschoben_auf')),quelle:'Excel-Import',notiz:'',serie_id:'',ext_uid:''});
     }
     out.hinweise.push(`Termine in Blatt ${sn}: ${n}`);
   }
@@ -136,9 +137,10 @@ export function mergeImport(db,imp){
     res.neu.ereignis.push({...e,id:'XI'+Date.now()+e.id,fach_id:e.fach_id?idMap[e.fach_id]:null});
     have.add(key(e));
   }
-  const haveE=new Set((db.erledigung||[]).map(e=>[e.datum||e.erledigen_bis,e.von,e.titel].join('|')));
+  const taskKey=e=>[e.datum||e.erledigen_bis||'',e.erledigen_bis||e.datum||'',e.von||'',e.bis||'',String(e.titel||'').trim().replace(/\s+/g,' ').toLocaleLowerCase('de-AT'),String(e.bereich||'').trim().toLocaleLowerCase('de-AT'),String(e.kategorie||'').trim().toLocaleLowerCase('de-AT')].join('|');
+  const haveE=new Set((db.erledigung||[]).map(taskKey));
   for(const e of imp.erledigung||[]){
-    const k=[e.datum||e.erledigen_bis,e.von,e.titel].join('|');if(haveE.has(k)){res.vorhanden++;continue}
+    const k=taskKey(e);if(haveE.has(k)){res.vorhanden++;continue}
     res.neu.erledigung.push({...e,id:'XE'+Date.now()+e.id,fach_id:e.fach_id?idMap[e.fach_id]:null});
     haveE.add(k);
   }

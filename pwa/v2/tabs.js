@@ -6,7 +6,7 @@ const SP=window.SP;
 const BASE=SP.SEITEN.slice();
 const esc=SP.esc;
 const KEY=()=>'sp2-eigene-tabs-'+SP.prof().id;
-const TYPEN=[['notiz','Notizblock'],['heute','Heute'],['termine','Alle Termine'],['erledigungen','Erledigungen'],['kalender','Kalender'],['fortschritt','Fortschritt'],['fristen','Fristen']];
+const TYPEN=[['notiz','Notizblock'],['tabelle','Tabelle + Diagramm'],['heute','Heute'],['termine','Alle Termine'],['erledigungen','Erledigungen'],['kalender','Kalender'],['fortschritt','Fortschritt'],['fristen','Fristen']];
 const PAPIER=[['liniert','Liniert'],['kariert','Kariert'],['punktiert','Punktiert'],['blanko','Blanko']];
 const STAND=()=>({id:'notizen',name:'Notizen',icon:'📝',fix:true,blocks:[{id:'b0',typ:'notiz',papier:'liniert',text:''}]});
 let edit='';
@@ -19,7 +19,39 @@ function lade(){
 const sichern=l=>localStorage.setItem(KEY(),JSON.stringify(l));
 const holen=(l,id)=>l.find(t=>t.id===id);
 const aktuell=()=>{const k=SP.SEITEN[SP.seite];return k&&k[0].indexOf('t_')===0?k[0].slice(2):''};
+function zahlenwert(v){const s=String(v??'').trim().replace(/\s/g,'').replace(',','.');return s===''?NaN:Number(s)}
+function diagrammHtml(b,t){
+  const sp=b.spalten||['Kategorie','Wert'],cfg=b.diagramm||{typ:'balken',x:0,y:1},xi=Math.max(0,Math.min(sp.length-1,Number.isFinite(Number(cfg.x))?Number(cfg.x):0)),yi=Math.max(0,Math.min(sp.length-1,Number.isFinite(Number(cfg.y))?Number(cfg.y):Math.min(1,sp.length-1)));
+  const data=(b.zeilen||[]).map((r,i)=>({k:String(r[xi]||'Zeile '+(i+1)),v:zahlenwert(r[yi])})).filter(x=>Number.isFinite(x.v));
+  if(!data.length)return '<p class="chart-empty">Trage Kategorien und Zahlen ein, um ein Diagramm anzuzeigen.</p>';
+  const w=720,h=320,l=52,r=18,top=20,bot=65,cw=w-l-r,ch=h-top-bot,lo=Math.min(0,...data.map(x=>x.v)),hi=Math.max(0,...data.map(x=>x.v)),span=hi-lo||1,y=v=>top+(hi-v)/span*ch,y0=y(0),color='#217346';
+  const labels=data.map((d,i)=>`<text x="${l+(i+.5)*cw/data.length}" y="${h-30}" text-anchor="middle" font-size="11"><title>${esc(d.k)}</title>${esc(d.k.length>13?d.k.slice(0,12)+'…':d.k)}</text>`).join('');
+  const axis=`<line x1="${l}" y1="${top}" x2="${l}" y2="${top+ch}" stroke="#888"/><line x1="${l}" y1="${y0}" x2="${w-r}" y2="${y0}" stroke="#888"/><text x="${l-6}" y="${top+4}" text-anchor="end" font-size="11">${esc(String(hi))}</text><text x="${l-6}" y="${top+ch}" text-anchor="end" font-size="11">${esc(String(lo))}</text>`;
+  let plot='';
+  if(cfg.typ==='kreis'){
+    const pos=data.filter(x=>x.v>0),sum=pos.reduce((a,x)=>a+x.v,0),cx=205,cy=150,rad=112;let a=-Math.PI/2;
+    if(!sum)return '<p class="chart-empty">Ein Kreisdiagramm braucht positive Werte.</p>';
+    plot=pos.map((d,i)=>{const next=a+d.v/sum*Math.PI*2,px1=cx+rad*Math.cos(a),py1=cy+rad*Math.sin(a),px2=cx+rad*Math.cos(next),py2=cy+rad*Math.sin(next),large=next-a>Math.PI?1:0,fill=['#217346','#4472C4','#ED7D31','#7030A0','#70AD47','#C00000'][i%6],path=pos.length===1?`<circle cx="${cx}" cy="${cy}" r="${rad}" fill="${fill}"/>`:`<path d="M ${cx} ${cy} L ${px1} ${py1} A ${rad} ${rad} 0 ${large} 1 ${px2} ${py2} Z" fill="${fill}"/>`;a=next;return path+`<text x="430" y="${42+i*24}" font-size="13" fill="#1b1b1b">${esc(d.k)} · ${esc(String(d.v))}</text>`}).join('');
+    return `<div class="sheet-chart"><svg viewBox="0 0 720 320" role="img" aria-label="Kreisdiagramm ${esc(sp[yi]||'Wert')}">${plot}</svg></div>`;
+  }
+  if(cfg.typ==='linie'){
+    const pts=data.map((d,i)=>`${l+(i+.5)*cw/data.length},${y(d.v)}`).join(' ');
+    plot=`<polyline points="${pts}" fill="none" stroke="${color}" stroke-width="3"/>`+data.map((d,i)=>`<circle cx="${l+(i+.5)*cw/data.length}" cy="${y(d.v)}" r="4" fill="${color}"><title>${esc(d.k)}: ${esc(String(d.v))}</title></circle>`).join('');
+  }else{
+    const bw=Math.min(42,cw/data.length*.62);
+    plot=data.map((d,i)=>{const x=l+(i+.5)*cw/data.length-bw/2,yy=y(d.v),bh=Math.max(1,Math.abs(y0-yy));return `<rect x="${x}" y="${Math.min(y0,yy)}" width="${bw}" height="${bh}" rx="2" fill="${color}"><title>${esc(d.k)}: ${esc(String(d.v))}</title></rect>`}).join('');
+  }
+  return `<div class="sheet-chart"><svg viewBox="0 0 ${w} ${h}" role="img" aria-label="${cfg.typ==='linie'?'Liniendiagramm':'Balkendiagramm'} ${esc(sp[yi]||'Wert')}">${axis}${plot}${labels}</svg></div>`;
+}
+function tabelleHtml(b,t){
+  const sp=Array.isArray(b.spalten)&&b.spalten.length?b.spalten:['Kategorie','Wert'],rows=Array.isArray(b.zeilen)?b.zeilen:[],cfg=b.diagramm||{typ:'balken',x:0,y:1};
+  const tid=esc(t.id),bid=esc(b.id),opts=sp.map((x,i)=>`<option value="${i}"${Number(cfg.x)===i?' selected':''}>${esc(x||'Spalte '+(i+1))}</option>`).join(''),vals=sp.map((x,i)=>`<option value="${i}"${Number(cfg.y)===i?' selected':''}>${esc(x||'Spalte '+(i+1))}</option>`).join('');
+  const head=sp.map((x,i)=>`<th><input data-colname="1" data-tid="${tid}" data-bid="${bid}" data-col="${i}" value="${esc(x)}" aria-label="Name Spalte ${i+1}"></th>`).join('');
+  const body=rows.map((row,ri)=>`<tr><th class="sheet-rowno">${ri+1}</th>${sp.map((x,ci)=>`<td><input data-cell="1" data-tid="${tid}" data-bid="${bid}" data-row="${ri}" data-col="${ci}" value="${esc(row[ci]??'')}" aria-label="Zeile ${ri+1}, ${esc(x||'Spalte '+(ci+1))}"></td>`).join('')}</tr>`).join('');
+  return `<div class="sheet-tools"><button data-tact="row-add" data-tid="${tid}" data-bid="${bid}">+ Zeile</button><button data-tact="row-del" data-tid="${tid}" data-bid="${bid}"${rows.length?'':' disabled'}>Letzte Zeile entfernen</button><button data-tact="col-add" data-tid="${tid}" data-bid="${bid}">+ Spalte</button><button data-tact="col-del" data-tid="${tid}" data-bid="${bid}"${sp.length>2?'':' disabled'}>Letzte Spalte entfernen</button></div><div class="sheet-scroll"><table class="sheet-grid"><thead><tr><th class="sheet-rowno">#</th>${head}</tr></thead><tbody>${body}</tbody></table></div><p class="sheet-hint">Zellen direkt bearbeiten oder einen Zellbereich aus Excel kopieren und hier einfügen.</p><div class="sheet-chart-controls"><label>Diagramm<select data-chart="typ" data-tid="${tid}" data-bid="${bid}"><option value="balken"${cfg.typ==='balken'?' selected':''}>Balken</option><option value="linie"${cfg.typ==='linie'?' selected':''}>Linie</option><option value="kreis"${cfg.typ==='kreis'?' selected':''}>Kreis</option></select></label><label>Kategorien<select data-chart="x" data-tid="${tid}" data-bid="${bid}">${opts}</select></label><label>Werte<select data-chart="y" data-tid="${tid}" data-bid="${bid}">${vals}</select></label></div>${diagrammHtml(b,t)}`;
+}
 function baustein(b,t){
+  if(b.typ==='tabelle')return tabelleHtml(b,t);
   if(b.typ==='notiz')return `<div class="nbl"><select data-npap="${esc(b.id)}" aria-label="Papier">${PAPIER.map(([k,n])=>`<option value="${k}"${k===b.papier?' selected':''}>${n}</option>`).join('')}</select><textarea data-ntx="${esc(b.id)}" class="${esc(b.papier)}" aria-label="Notiz" placeholder="Notizen ...">${esc(b.text)}</textarea></div>`;
   try{return SP.P[b.typ]()}catch(e){return '<p>Fehler: '+esc(e.message)+'</p>'}
 }
@@ -123,19 +155,30 @@ document.addEventListener('click',ev=>{
   if(x=g('[data-tbe]')){const id=x.getAttribute('data-tbe');edit=edit===id?'':id;SP.render();return}
   if(x=g('[data-tren]')){const l=lade(),t=holen(l,x.getAttribute('data-tren')),n=t&&prompt('Neuer Name',t.name);if(n&&n.trim()){t.name=n.trim().slice(0,20);sichern(l);SP.render()}return}
   if(x=g('[data-tdel]')){const l=lade(),id=x.getAttribute('data-tdel'),t=holen(l,id);if(t&&confirm('Tab "'+t.name+'" mit Inhalt löschen?')){sichern(l.filter(y=>y.id!==id));edit='';SP.vorRender();SP.go(0)}return}
-  if(x=g('[data-badd]')){const l=lade(),t=holen(l,x.getAttribute('data-tid'));if(t){t.blocks.push({id:'b'+Date.now(),typ:x.getAttribute('data-badd'),papier:'liniert',text:''});sichern(l);SP.render()}return}
+  if(x=g('[data-badd]')){const l=lade(),t=holen(l,x.getAttribute('data-tid')),typ=x.getAttribute('data-badd');if(t){const b={id:'b'+Date.now(),typ,papier:'liniert',text:''};if(typ==='tabelle')Object.assign(b,{spalten:['Kategorie','Wert'],zeilen:[['',''],['',''],['','']],diagramm:{typ:'balken',x:0,y:1}});t.blocks.push(b);sichern(l);SP.render()}return}
+  if(x=g('[data-tact]')){const l=lade(),t=holen(l,x.dataset.tid),b=t&&t.blocks.find(y=>y.id===x.dataset.bid);if(!b)return;b.spalten=b.spalten||['Kategorie','Wert'];b.zeilen=b.zeilen||[];if(x.dataset.tact==='row-add')b.zeilen.push(Array(b.spalten.length).fill(''));else if(x.dataset.tact==='row-del')b.zeilen.pop();else if(x.dataset.tact==='col-add'){const n=prompt('Name der neuen Spalte','Neue Spalte');if(n===null)return;b.spalten.push(n.trim()||'Spalte '+(b.spalten.length+1));b.zeilen.forEach(r=>r.push(''))}else if(x.dataset.tact==='col-del'&&b.spalten.length>2){b.spalten.pop();b.zeilen.forEach(r=>r.pop());if(b.diagramm){b.diagramm.x=Math.min(Number(b.diagramm.x)||0,b.spalten.length-1);b.diagramm.y=Math.min(Number(b.diagramm.y)||1,b.spalten.length-1)}}sichern(l);SP.render();return}
   if(x=g('[data-bdel]')){const l=lade(),t=holen(l,x.getAttribute('data-tid')),id=x.getAttribute('data-bdel'),b=t&&t.blocks.find(y=>y.id===id);
     if(b&&(b.typ!=='notiz'||!b.text||confirm('Notizblock mit Inhalt entfernen?'))){t.blocks=t.blocks.filter(y=>y.id!==id);sichern(l);SP.render()}return}
 });
 document.addEventListener('change',ev=>{
+  const c=ev.target.getAttribute&&ev.target.getAttribute('data-chart');if(c){const l=lade(),t=holen(l,ev.target.dataset.tid),b=t&&t.blocks.find(y=>y.id===ev.target.dataset.bid);if(b){b.diagramm=b.diagramm||{typ:'balken',x:0,y:1};b.diagramm[c]=c==='typ'?ev.target.value:Number(ev.target.value);sichern(l);SP.render()}return}
   const p=ev.target.getAttribute&&ev.target.getAttribute('data-npap');if(!p)return;
   const l=lade(),t=holen(l,aktuell()),b=t&&t.blocks.find(y=>y.id===p);
   if(b){b.papier=ev.target.value;sichern(l);const ta=document.querySelector('[data-ntx="'+p+'"]');if(ta)ta.className=b.papier}
 });
 document.addEventListener('input',ev=>{
+  const x=ev.target;if(x&&x.dataset&&(x.hasAttribute('data-cell')||x.hasAttribute('data-colname'))){const l=lade(),t=holen(l,x.dataset.tid),b=t&&t.blocks.find(y=>y.id===x.dataset.bid);if(b){if(x.hasAttribute('data-cell')){const ri=Number(x.dataset.row),ci=Number(x.dataset.col);if(!Array.isArray(b.zeilen[ri]))b.zeilen[ri]=[];b.zeilen[ri][ci]=x.value}else b.spalten[Number(x.dataset.col)]=x.value;sichern(l)}return}
   const p=ev.target.getAttribute&&ev.target.getAttribute('data-ntx');if(!p)return;
   const l=lade(),t=holen(l,aktuell()),b=t&&t.blocks.find(y=>y.id===p);
   if(b){b.text=ev.target.value;sichern(l)}
+});
+document.addEventListener('paste',ev=>{
+  const x=ev.target.closest&&ev.target.closest('[data-cell]'),raw=ev.clipboardData&&ev.clipboardData.getData('text/plain');if(!x||!raw||(!raw.includes('\t')&&!raw.includes('\n')))return;
+  const lines=raw.replace(/\r/g,'').split('\n');if(lines[lines.length-1]==='')lines.pop();const cells=lines.map(s=>s.split('\t'));
+  const l=lade(),t=holen(l,x.dataset.tid),b=t&&t.blocks.find(y=>y.id===x.dataset.bid);if(!b)return;ev.preventDefault();
+  b.spalten=b.spalten||['Kategorie','Wert'];b.zeilen=b.zeilen||[];const r0=Number(x.dataset.row),c0=Number(x.dataset.col),needC=c0+Math.max(0,...cells.map(r=>r.length));
+  while(b.spalten.length<needC)b.spalten.push('Spalte '+(b.spalten.length+1));while(b.zeilen.length<r0+cells.length)b.zeilen.push(Array(b.spalten.length).fill(''));
+  cells.forEach((row,ri)=>row.forEach((v,ci)=>{b.zeilen[r0+ri][c0+ci]=v}));sichern(l);SP.render();
 });
 document.addEventListener('pointerdown',ev=>{
   const h=ev.target.closest('.bh');if(!h)return;
@@ -153,4 +196,5 @@ document.addEventListener('pointerdown',ev=>{
   };
   document.addEventListener('pointermove',mv);document.addEventListener('pointerup',up);document.addEventListener('pointercancel',up);
 });
+document.head.insertAdjacentHTML('beforeend','<style>.sheet-tools,.sheet-chart-controls{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:8px 0}.sheet-tools button{min-height:34px;padding:2px 10px}.sheet-scroll{max-width:100%;overflow:auto;border:1px solid var(--bd,#bbb);border-radius:8px}.sheet-grid{border-collapse:collapse;min-width:540px;width:100%;margin:0}.sheet-grid th,.sheet-grid td{border:1px solid var(--bd,#bbb);padding:4px;vertical-align:middle}.sheet-grid thead th{background:var(--th,#e2efda);color:var(--ink,#1b1b1b)}.sheet-grid input{box-sizing:border-box;width:100%;min-width:110px;min-height:36px;margin:0;padding:4px 6px}.sheet-grid .sheet-rowno{width:42px;min-width:42px;text-align:center}.sheet-hint,.chart-empty{font-size:.85rem;opacity:.8}.sheet-chart-controls label{display:flex;align-items:center;gap:4px;font-size:.9rem}.sheet-chart-controls select{min-height:34px;max-width:150px}.sheet-chart{max-width:760px;margin:8px auto;overflow:hidden}.sheet-chart svg{display:block;width:100%;height:auto;max-height:360px;background:var(--bg,#fff)}.sheet-chart text{font-family:system-ui,Arial,sans-serif;fill:var(--ink,#1b1b1b)}</style>');
 SP.render();
