@@ -49,7 +49,7 @@ st.textContent='html .bar{background:var(--line)}html .bar i{background:var(--ac
 document.head.appendChild(st);
 function sl(id,lab,max,val,al){return '<div class="th-slider"><label for="'+id+'">'+lab+'</label><input type="range" id="'+id+'" min="0" max="'+max+'" value="'+val+'" aria-label="'+al+'"></div>'}
 function ui(){return '<section id="th" aria-labelledby="th-heading"><h2 id="th-heading">Aussehen</h2>'
- +'<div class="th-row"><span class="th-title">Darstellung</span><div class="th-modes" role="group" aria-label="Darstellung wählen"><button id="t-light" type="button" aria-pressed="false">Hell</button><button id="t-dark" type="button" aria-pressed="false">Dunkel</button></div></div>'
+ +'<div class="th-row"><span class="th-title">Darstellung</span><div class="th-modes" role="group" aria-label="Darstellung wählen"><button id="t-light" type="button" aria-pressed="false">🤔 Hell</button><button id="t-dark" type="button" aria-pressed="false">🌙 Dunkel</button></div></div>'
  +'<div class="th-row"><span class="th-title">Akzentfarbe</span><div class="th-presets" role="group" aria-label="Farbschema wählen">'+PALETTEN.map(function(p){return '<button type="button" class="th-preset" data-palette="'+p.rgb.join(',')+'" aria-pressed="false"><span class="th-dot" style="--sw:'+rgbHex(p.rgb[0],p.rgb[1],p.rgb[2])+'"></span><span>'+p.name+'</span></button>'}).join('')+'</div>'
  +'<label class="th-custom" for="t-color"><span>Eigene Akzentfarbe</span><input type="color" id="t-color" value="#3a6f8f" aria-label="Eigene Akzentfarbe auswählen"></label></div>'
  +'<p id="t-m" class="th-help">Die Akzentfarbe bleibt in beiden Modi gleich; Hintergründe und Text werden automatisch angepasst.</p>'
