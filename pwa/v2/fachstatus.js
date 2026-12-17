@@ -21,9 +21,10 @@ function umbauen(){
     var used={};
     Array.prototype.forEach.call(t.querySelectorAll('tr'),function(tr){
       var c=tr.cells;if(c.length<6||tr.querySelector('th'))return;
-      var k=c[0].textContent+'|'+c[1].textContent+'|'+c[2].textContent;
-      var i=used[k]||0;used[k]=i+1;
-      var f=(pool[k]||[])[i];if(!f)return;
+      var open=c[1].querySelector('[data-fach-open]'),f=open?fs.find(function(x){return x.id===open.getAttribute('data-fach-open')}):null;
+      if(!f){var k=c[0].textContent+'|'+c[1].textContent+'|'+c[2].textContent;
+        var i=used[k]||0;used[k]=i+1;f=(pool[k]||[])[i]}
+      if(!f)return;
       var m=(db.fachstatus&&db.fachstatus[f.id])||'';
       var alt=c[3].innerHTML;
       c[3].innerHTML=(m?chip(m):alt)+'<br><select data-fs="'+esc(f.id)+'" aria-label="Status von '+esc(f.name)+'" style="min-height:32px">'+OPT.map(function(o){return '<option value="'+esc(o)+'"'+(o===m?' selected':'')+'>'+LAB[o]+'</option>'}).join('')+'</select>';

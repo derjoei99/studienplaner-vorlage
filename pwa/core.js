@@ -58,6 +58,16 @@ export function lernlast(evs,von,bis){
   tage.forEach(x=>{x.geplant=round(x.geplant);x.erledigt=round(x.erledigt)});
   return{tage,faecher,geplant:round(faecher.reduce((a,x)=>a+x.geplant,0)),erledigt:round(faecher.reduce((a,x)=>a+x.erledigt,0))};
 }
+export function fachStatusVerteilung(evs,jetzt,s){
+  const status={erledigt:0,abgegeben:0,'in Arbeit':0,offen:0,verschoben:0,abgesagt:0,'überfällig':0,Sonstige:0};
+  for(const e of evs){
+    const raw=String(anzeigeStatus(e,jetzt,s)||'offen').trim().toLocaleLowerCase('de-AT');
+    const norm=raw==='besucht'?'erledigt':raw==='anstehend'?'in arbeit':raw;
+    const key=Object.keys(status).find(k=>k.toLocaleLowerCase('de-AT')===norm)||'Sonstige';
+    status[key]++;
+  }
+  return{gesamt:evs.length,status};
+}
 export function fortschritt(db,evs,jetzt,s){
   return db.fach.slice().sort((a,b)=>a.reihenfolge-b.reihenfolge).map(f=>{
     const mine=evs.filter(e=>e.fach_id===f.id);

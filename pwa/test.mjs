@@ -10,6 +10,22 @@ const legacy=C.events({ereignis:[],erledigung:[{id:'legacy',titel:'Alt',erledige
 ok('Alte Erledigung mit nur einem Datum kompatibel',[legacy.datum,legacy.frist],['2026-12-14','2026-12-14']);
 ok('T1 erledigt',st('T1'),'erledigt');ok('T2 in Arbeit',st('T2'),'in Arbeit');ok('T4 überfällig',st('T4'),'überfällig');ok('T5 offen',st('T5'),'offen');
 ok('E1 in Arbeit',st('E1'),'in Arbeit');
+
+const ringEvents=[
+  {datum:'2026-12-01',status_eingabe:'erledigt'},
+  {datum:'2026-12-01',status_eingabe:'abgegeben'},
+  {datum:'2026-12-15',status_eingabe:'offen'},
+  {datum:'2027-01-20',status_eingabe:'offen'},
+  {datum:'2026-12-20',status_eingabe:'verschoben'},
+  {datum:'2026-12-20',status_eingabe:'abgesagt'},
+  {datum:'2026-12-11',status_eingabe:'offen'},
+  {datum:'2026-12-01',status_eingabe:'besucht'},
+  {datum:'2026-12-20',status_eingabe:'anstehend'},
+  {datum:'2026-12-20',status_eingabe:'legacy-status'}
+];
+const ring=C.fachStatusVerteilung(ringEvents,J,s);
+ok('Fachstatus-Ring berücksichtigt alle Status samt Sonderfällen',[ring.gesamt,ring.status.erledigt,ring.status.abgegeben,ring.status['in Arbeit'],ring.status.offen,ring.status.verschoben,ring.status.abgesagt,ring.status['überfällig'],ring.status.Sonstige],[10,2,1,2,1,1,1,1,1]);
+
 const ll=C.lernlast([
   {datum:'2026-12-07',von:'09:00',bis:'11:00',fach_id:'F1',art:'Vor Ort',status_eingabe:'offen'},
   {datum:'2026-12-07',von:'13:00',bis:'14:30',fach_id:'F1',art:'Online',status_eingabe:'erledigt'},

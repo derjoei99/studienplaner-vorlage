@@ -27,6 +27,55 @@ const chip=st=>{if(!FARBE[st])return esc(st);const[b,f]=FARBE[st];return `<span 
 const stat=e=>C.anzeigeStatus(e,jetzt(),db.einstellung);
 const quelleLabel=q=>q==='manuell'?'App':q==='CIS-Import'?'Kalenderimport':q==='ICS-Import'?'Kalender':q==='Excel-Import'?'Excel':q||'';
 const statusSelect=e=>{const current=e.status_eingabe||'offen',extra=db.einstellung.listen&&db.einstellung.listen.status||[],values=[...new Set(['offen','in Arbeit','abgegeben','erledigt','abgesagt','verschoben',...extra,current])];return `<select class="status-edit" data-status="${esc(e.id)}" aria-label="Status für ${esc(e.titel||'Eintrag')}">${values.map(v=>`<option value="${esc(v)}"${v===current?' selected':''}>${esc(v)}</option>`).join('')}</select>`};
+const FACH_RING_STATUS=[
+  {key:'erledigt',label:'Erledigt',color:'#65c982'},
+  {key:'abgegeben',label:'Abgegeben',color:'#78a9ed'},
+  {key:'in Arbeit',label:'In Arbeit',color:'#e5b45e'},
+  {key:'offen',label:'Offen',color:'#9da8a1'},
+  {key:'verschoben',label:'Verschoben',color:'#63c7d4'},
+  {key:'abgesagt',label:'Abgesagt',color:'#78838c'},
+  {key:'überfällig',label:'Überfällig',color:'#ff6b6b'},
+  {key:'Sonstige',label:'Sonstige',color:'#b58bdc'}
+];
+const FACH_NOTEN={'1':['🥳','Sehr gut'],'2':['🙂','Gut'],'3':['🤨','Befriedigend'],'4':['😬','Genügend'],'5':['😅','Nicht genügend']};
+function fachKategorie(e){
+  const art=String(e.art||'').toLocaleLowerCase('de-AT'),bereich=String(e.bereich||'').toLocaleLowerCase('de-AT');
+  if(e.art==='Planung'&&/abgabe/.test(bereich))return'Abgaben';
+  if(e.art==='Planung'&&/prüfung/.test(bereich))return'Prüfungen';
+  if(e.art==='Planung')return'Aufgaben';
+  if(/abgabe/.test(art))return'Abgaben';
+  if(/prüfung|klausur|examen|präsentation/.test(art))return'Prüfungen';
+  return'Termine';
+}
+function fachRingHtml(evs){
+  const d=C.fachStatusVerteilung(evs,jetzt(),db.einstellung),circ=2*Math.PI*58;let offset=0;
+  const seg=FACH_RING_STATUS.map(x=>{
+    const n=d.status[x.key]||0,arc=d.gesamt?circ*n/d.gesamt:0,gap=n&&d.gesamt>1?Math.min(2,arc/4):0;
+    const out=`<circle class="fach-ring-segment" cx="80" cy="80" r="58" stroke="${x.color}" stroke-dasharray="${Math.max(0,arc-gap)} ${circ}" stroke-dashoffset="${-offset}" aria-label="${x.label}: ${n} von ${d.gesamt}"/>`;
+    offset+=arc;return out;
+  }).join('');
+  const legend=FACH_RING_STATUS.map(x=>{const n=d.status[x.key]||0,p=d.gesamt?Math.round(n/d.gesamt*100):0;return `<div><i class="fach-ring-dot" style="background:${x.color}"></i><span>${esc(x.label)}</span><b>${n} · ${p}%</b></div>`}).join('');
+  return `<section class="fach-card" aria-labelledby="fach-ring-heading"><h3 id="fach-ring-heading">Statusverteilung</h3><p class="fach-muted">${d.gesamt} zugeordnete Einträge · Anteile nach aktuellem Status</p><div class="fach-ring-layout"><div class="fach-ring-wrap"><svg class="fach-ring-svg" viewBox="0 0 160 160" role="img" aria-label="Statusverteilung aller zugeordneten Einträge"><title>Statusverteilung aller zugeordneten Einträge</title><circle class="fach-ring-track" cx="80" cy="80" r="58"/><g transform="rotate(-90 80 80)">${seg}</g></svg><div class="fach-ring-center"><strong>${d.gesamt}</strong><span>Einträge</span></div></div><div class="fach-ring-legend" aria-label="Statusanteile">${legend}</div></div><p class="fach-ring-note">Besucht zählt als Erledigt · Anstehend zählt als In Arbeit.</p></section>`;
+}
+function fachNotenHtml(f){
+  const notes=(db.note||[]).filter(x=>x.fach_id===f.id).slice().sort((a,b)=>(Number(a.versuch)||0)-(Number(b.versuch)||0));
+  const latest=notes[notes.length-1]||null,grade=latest?String(latest.note??'').trim():'',info=FACH_NOTEN[grade],attempt=latest?(Number(latest.versuch)||1):1;
+  const result=info?`<div class="fach-grade-result ${grade==='5'?'fail':'pass'}"><span class="fach-grade-emoji">${info[0]}</span><div><b>Note ${esc(grade)} – ${info[1]}</b><span>${Number(grade)<=4?'Bestanden':'Nicht bestanden'} · Versuch ${attempt}</span></div></div>`:latest?`<div class="fach-grade-result"><span class="fach-grade-emoji">📝</span><div><b>Note ${esc(grade)}</b><span>Eingetragene Bewertung · Versuch ${attempt}</span></div></div>`:'<p class="fach-muted">Noch keine Note eingetragen.</p>';
+  const custom=grade&&!FACH_NOTEN[grade]?`<option value="${esc(grade)}" selected>${esc(grade)} (bestehende Bewertung)</option>`:'';
+  const options=Object.entries(FACH_NOTEN).map(([v,x])=>`<option value="${v}"${grade===v?' selected':''}>${v} – ${x[1]}</option>`).join('');
+  return `<section class="fach-card" aria-labelledby="fach-grade-heading"><h3 id="fach-grade-heading">Prüfungsergebnis</h3><p class="fach-muted">Österreichische Hochschulnotenskala · 1–4 bestanden, 5 nicht bestanden.</p>${result}<form id="nof" class="fach-note-form"><input type="hidden" name="fach_id" value="${esc(f.id)}"><label>Note<select name="note"><option value=""${grade?'':' selected'}>Note wählen</option>${custom}${options}</select></label><label>Versuch<input type="number" name="versuch" min="1" max="9" value="${attempt}"></label><button type="submit">Speichern</button></form></section>`;
+}
+function fachDetailHtml(x,uni,sn){
+  const f=x.fach,all=C.events(db).filter(e=>e.fach_id===f.id),filter=cal.fachFilter||'Alle';
+  const kinds=['Alle','Termine','Aufgaben','Abgaben','Prüfungen'],shown=all.filter(e=>filter==='Alle'||fachKategorie(e)===filter);
+  const buttons=kinds.map(k=>`<button type="button" data-fach-filter="${k}" class="${filter===k?'a':''}" aria-pressed="${filter===k}">${k}</button>`).join('');
+  const rows=shown.slice().sort((a,b)=>C.ende(a)-C.ende(b)).map(e=>{
+    const k=fachKategorie(e),label=e.art==='Planung'?k:e.art||k,d=datumLabel(e),time=e.von?` · ${esc(e.von)}${e.bis?'–'+esc(e.bis):''}`:'',note=e.notiz?`<p class="fach-entry-note">${esc(e.notiz)}</p>`:'';
+    return `<article class="fach-entry"><div class="fach-entry-top"><b>${esc(e.titel||'Ohne Titel')}</b><span class="fach-entry-kind">${esc(label)}</span></div><div class="fach-entry-meta">${e.art==='Planung'?'Fällig':'Termin'}: ${esc(d)}${time}</div>${note}<div class="status-cell">${statusSelect(e)}${chip(stat(e))}</div></article>`;
+  }).join('');
+  const back='Zurück zum Fortschritt',ects=uni?`<span class="badge">${esc(String(Number(f.ects)||0))} ECTS</span>`:'';
+  return `<button type="button" class="fach-detail-back" data-fach-back>‹ ${back}</button><section class="fach-detail-head"><div><h2>${esc(f.name)}</h2><div class="fach-detail-meta"><span class="badge">${esc(sn(f.semester_id||''))}</span>${ects}</div></div><span class="badge">${all.length} Einträge</span></section><div class="fach-detail-grid">${fachRingHtml(all)}${uni?fachNotenHtml(f):''}</div><section class="fach-card" aria-labelledby="fach-items-heading"><div class="fach-list-heading"><div><h3 id="fach-items-heading">Aufgaben, Abgaben, Termine &amp; Prüfungen</h3><p class="fach-muted">Einträge, die diesem Fach zugeordnet sind</p></div><span class="badge">${shown.length} Einträge</span></div><div class="fach-filters" role="group" aria-label="Einträge filtern">${buttons}</div><div class="fach-entries">${rows||'<p class="fach-muted">Für diese Ansicht gibt es keine Einträge.</p>'}</div></section>`;
+}
 const datumLabel=e=>e.art==='Planung'&&e.frist&&e.datum!==e.frist?`${fmt(e.datum)} – ${fmt(e.frist)}`:fmt(e.datum);
 function row(e){const f=fach(e.fach_id),st=stat(e);
   const meta=[e.kategorie,e.bereich,quelleLabel(e.quelle)].filter(Boolean).map(esc).join(' · ');
@@ -77,23 +126,22 @@ kalender(){const z=zeitr(),m=cal.m,d=cal.d,evs=C.events(db),E=eig(),zf=zeitfenst
   else if(m==='jahr')body=`<div class="jg">${[...Array(12).keys()].map(i=>`<div class="jm"><b data-jm="${i}">${new Intl.DateTimeFormat('de-AT',{month:'long'}).format(new Date(d.getFullYear(),i,1))}</b>${grid(d.getFullYear(),i,true,evs)}</div>`).join('')}</div>`;
   else body=tbl(sel);
   return `<h2>Kalender</h2>${add}${seg}${zeitwahl}${nav}${body}`},
-  fortschritt(){const fs=C.fortschritt(db,C.events(db),jetzt(),db.einstellung),m=cal.fp||'gesamt',W=wort(),uni=['Bachelor','Master','Diplom','Doktorat'].includes(art());
-  const sems=db.semester.filter(s=>s.art==='Semester');
+  fortschritt(){
+  const fs=C.fortschritt(db,C.events(db),jetzt(),db.einstellung),m=cal.fp||'gesamt',W=wort(),uni=['Bachelor','Master','Diplom','Doktorat'].includes(art());
+  const sems=db.semester.filter(s=>s.art==='Semester'),ord=db.semester.map(s=>s.id),sn=id=>{const s=db.semester.find(x=>x.id===id);return s?s.name:'ohne Semester'};
   const FF=`<details class="neu"><summary>${W} anlegen</summary><form id="ff"><input name="name" placeholder="Name" required>${uni?'<input name="ects" type="number" min="0" step="0.5" placeholder="ECTS" required>':''}<select name="semester_id">${sems.map(s=>`<option value="${esc(s.id)}">${esc(s.name)}</option>`).join('')}</select><button>Speichern</button></form></details>${uni&&db.fach.length?`<details class="neu"><summary>Note eintragen</summary><form id="nof"><select name="fach_id">${db.fach.map(f=>`<option value="${esc(f.id)}">${esc(f.name)}</option>`).join('')}</select><input name="note" placeholder="Note, z. B. 2 (leer = löschen)" maxlength="6"><input name="versuch" type="number" min="1" max="9" value="1" aria-label="Versuch"><button>Speichern</button></form></details>`:''}<details class="neu"><summary>${uni?'Semester':'Projektphase'} anlegen</summary><form id="sf"><input name="name" placeholder="Name${uni?', z. B. 1. Semester':''}" required><input type="date" name="beginn" required><input type="date" name="ende" required><button>Speichern</button></form></details>`;
+  if(cal.fach){const detail=fs.find(x=>x.fach.id===cal.fach);if(detail)return `<h2>${esc(name(SEITEN.findIndex(s=>s[0]==='fortschritt')))}</h2>${fachDetailHtml(detail,uni,sn)}`;cal.fach=''}
   if(!fs.length)return `<h2>${name(SEITEN.findIndex(s=>s[0]==='fortschritt'))}</h2><div class="seg"><button data-fp="gesamt" class="${m==='gesamt'?'a':''}">Gesamt</button><button data-fp="lernlast" class="${m==='lernlast'?'a':''}">Lernlast</button></div>${m==='lernlast'?lernlastHtml():'<p>Noch nichts angelegt.</p>'}${FF}`;
-  const ord=db.semester.map(s=>s.id),sn=id=>{const s=db.semester.find(x=>x.id===id);return s?s.name:'ohne Semester'};
   const ids=[...new Set(fs.map(x=>x.fach.semester_id||''))].sort((p,q)=>ord.indexOf(p)-ord.indexOf(q));
   const agg=l=>{const e=uni?l.reduce((s,x)=>s+(Number(x.fach.ects)||0),0):l.length,d=uni?l.filter(x=>x.erledigt).reduce((s,x)=>s+(Number(x.fach.ects)||0),0):l.filter(x=>x.erledigt).length;return{e,d,p:e?Math.round(d/e*100):0,n:l.length,nd:l.filter(x=>x.erledigt).length}};
   const bar=p=>`<div class="bar"><i style="width:${p}%"></i></div>`;
   const seg=`<div class="seg"><button data-fp="gesamt" class="${m==='gesamt'?'a':''}">Gesamt</button>${ids.map(i=>`<button data-fp="${esc(i)}" class="${m===i?'a':''}">${esc(sn(i))}</button>`).join('')}<button data-fp="lernlast" class="${m==='lernlast'?'a':''}">Lernlast</button></div>`;
-  const trs=l=>l.map(x=>`<tr><td>${esc(sn(x.fach.semester_id||''))}</td><td style="color:${x.erledigt?'#548235':x.fach.farbe}">${esc(x.fach.name)}</td>${uni?`<td>${x.fach.ects}</td>`:''}<td>${chip(x.erledigt?'erledigt':'offen')}</td><td>${x.offen}</td>${uni?`<td>${esc(x.note)}</td>`:''}</tr>`).join('');
+  const trs=l=>l.map(x=>`<tr><td>${esc(sn(x.fach.semester_id||''))}</td><td><button type="button" class="fach-open" data-fach-open="${esc(x.fach.id)}" aria-label="Details zu ${esc(x.fach.name)} öffnen">${esc(x.fach.name)} <span aria-hidden="true">›</span></button></td>${uni?`<td>${x.fach.ects}</td>`:''}<td>${chip(x.erledigt?'erledigt':'offen')}</td><td>${x.offen}</td>${uni?`<td>${esc(x.note)}</td>`:''}</tr>`).join('');
   const T=l=>`<div class="scroll"><table><tr><th>${uni?'Semester':'Phase'}</th><th>${uni?'Fach':'Arbeitspaket'}</th>${uni?'<th>ECTS</th>':''}<th>Status</th><th>Offen</th>${uni?'<th>Note</th>':''}</tr>${trs(l)}</table></div>`;
   let body;
   if(m==='lernlast')body=lernlastHtml();
-  else if(m==='gesamt'){const g=agg(fs);
-    body=`<div class="top"><div class="donut" style="--p:${g.p}"><b>${g.p}%</b></div><div><p><b>${g.d}</b> von ${g.e} ${uni?'ECTS erledigt':'Arbeitspaketen erledigt'}</p><p>${g.nd} von ${g.n} ${uni?'Fächern':'Arbeitspaketen'} erledigt</p>${uni?`<p>ECTS-Countdown: ${C.ectsCountdown(fs)}</p>`:''}</div></div><h2>${uni?'Pro Semester':'Nach Phase'}</h2>${ids.map(i=>{const s=agg(fs.filter(x=>(x.fach.semester_id||'')===i));return `<div class="sr"><span>${esc(sn(i))}</span>${bar(s.p)}<span>${s.d}/${s.e} ${uni?'ECTS':'Pakete'}</span></div>`}).join('')}<h2>${uni?'Alle Fächer':'Arbeitspakete'}</h2>${T(fs)}`}
-  else{const l=fs.filter(x=>(x.fach.semester_id||'')===m),s=agg(l);
-    body=`<div class="top"><div class="donut" style="--p:${s.p}"><b>${s.p}%</b></div><div><p><b>${esc(sn(m))}</b></p><p>${s.d} von ${s.e} ${uni?'ECTS erledigt':'Arbeitspaketen erledigt'}</p><p>${s.nd} von ${s.n} ${uni?'Fächern':'Arbeitspaketen'} erledigt</p></div></div>${T(l)}`}
+  else if(m==='gesamt'){const g=agg(fs);body=`<div class="top"><div class="donut" style="--p:${g.p}"><b>${g.p}%</b></div><div><p><b>${g.d}</b> von ${g.e} ${uni?'ECTS erledigt':'Arbeitspaketen erledigt'}</p><p>${g.nd} von ${g.n} ${uni?'Fächern':'Arbeitspaketen'} erledigt</p>${uni?`<p>ECTS-Countdown: ${C.ectsCountdown(fs)}</p>`:''}</div></div><h2>${uni?'Pro Semester':'Nach Phase'}</h2>${ids.map(i=>{const s=agg(fs.filter(x=>(x.fach.semester_id||'')===i));return `<div class="sr"><span>${esc(sn(i))}</span>${bar(s.p)}<span>${s.d}/${s.e} ${uni?'ECTS':'Pakete'}</span></div>`}).join('')}<h2>${uni?'Alle Fächer':'Arbeitspakete'}</h2>${T(fs)}`}
+  else{const l=fs.filter(x=>(x.fach.semester_id||'')===m),s=agg(l);body=`<div class="top"><div class="donut" style="--p:${s.p}"><b>${s.p}%</b></div><div><p><b>${esc(sn(m))}</b></p><p>${s.d} von ${s.e} ${uni?'ECTS erledigt':'Arbeitspaketen erledigt'}</p><p>${s.nd} von ${s.n} ${uni?'Fächern':'Arbeitspaketen'} erledigt</p></div></div>${T(l)}`}
   return `<h2>${name(SEITEN.findIndex(s=>s[0]==='fortschritt'))}</h2>${seg}${body}${FF}`},
 fristen(){const j=jetzt(),evs=C.events(db).filter(e=>FR.includes(e.art)&&!['erledigt','abgesagt'].includes(e.status_eingabe)).sort((a,b)=>C.ende(a)-C.ende(b));
   const r=evs.map(e=>{const d=C.tageBis(C.ende(e),j),f=fach(e.fach_id),c=d<0?'#7F0000':d<=3?'#C00000':d<=7?'#ED7D31':'#548235';
@@ -110,7 +158,7 @@ function render(){
   $('#pv').disabled=seite===0;$('#nx').disabled=seite===SEITEN.length-1;
   const dd=$('#dots'),aa=dd.querySelector('.a');if(aa)dd.scrollLeft=aa.offsetLeft-dd.clientWidth/2+aa.offsetWidth/2;
 }
-function go(i){seite=Math.max(0,Math.min(SEITEN.length-1,i));render();scrollTo(0,0)}
+function go(i){if(i!==seite){cal.fach='';cal.fachFilter='Alle'}seite=Math.max(0,Math.min(SEITEN.length-1,i));render();scrollTo(0,0)}
 function menu(mode,hinweis){if(mode!=='settings'&&mode!=='more'){hinweis=mode||hinweis;mode='settings'}const ov=$('#ov'),close='<button id="mx" type="button">Schließen</button>';ov.hidden=false;ov.dataset.mode=mode;ov.setAttribute('aria-label',mode==='settings'?'Einstellungen':'Weitere Bereiche');$('#mb').setAttribute('aria-expanded',String(mode==='settings'));$('#art').setAttribute('aria-expanded',String(mode==='more'));
   if(mode==='more'){ov.innerHTML=`${close}<h2>Bereiche und Erweiterungen</h2><div class="tiles">${SEITEN.map((s,i)=>`<button class="tile${i===seite?' a':''}" data-g="${i}">${s[2]}<br>${esc(name(i))}</button>`).join('')}</div>`;return}
   ov.innerHTML=`${close}<h2>Einstellungen</h2>${hinweis?`<p><b>${esc(hinweis)}</b></p>`:''}<h2>Profile</h2><div class="ch">${profile().map(p=>`<button data-pf="${esc(p.id)}" class="${p.id===prof().id?'a':''}">${esc(p.name)}</button>`).join('')}</div><form id="pf"><input name="name" placeholder="Neues Profil, z. B. Master 2" required><select name="art">${ARTEN.map(a=>`<option>${a}</option>`).join('')}</select><button>Profil anlegen</button></form><button id="pr">Umbenennen</button> ${profile().length>1?'<button id="pd">Profil löschen</button>':''}<h2>Art dieses Profils</h2><div class="ch">${ARTEN.map(a=>`<button data-a="${a}" class="${a===art()?'a':''}">${a}</button>`).join('')}</div><h2>Daten</h2><p>Excel-Datei von deinem Gerät:</p><input id="xf" type="file" accept=".xlsx"><p>Oder aus deiner eigenen Cloud (optional):</p><input id="cu" type="url" placeholder="Cloud-Adresse (https://...)" value="${esc(localStorage.getItem(CU)||'')}"><input id="pw" type="password" placeholder="Passwort" autocomplete="off" value="${esc((JSON.parse(localStorage.getItem(PW)||'{}')).pw||'')}"> <button id="cl">Excel aus der Cloud laden</button><p id="cm"></p><button id="ics">Kalender exportieren (.ics)</button> ${db.meta&&db.meta.beispiel?'':'<button id="rs">Alle Daten zurücksetzen</button>'}`}
@@ -138,7 +186,7 @@ document.addEventListener('click',ev=>{const t=ev.target,g=s=>t.closest(s);let x
   if(g('#mb'))return menu('settings');if(g('#art'))return menu('more');
   if(g('#mx')){$('#ov').hidden=true;$('#mb').setAttribute('aria-expanded','false');$('#art').setAttribute('aria-expanded','false');return}
   if(x=g('[data-g]')){$('#ov').hidden=true;return go(Number(x.dataset.g))}
-  if(x=g('[data-pf]')){localStorage.setItem(AK,x.dataset.pf);cal.fp='';cal.sel='';cal.m='monat';laden().then(()=>{render();menu()});return}
+  if(x=g('[data-pf]')){localStorage.setItem(AK,x.dataset.pf);cal.fp='';cal.fach='';cal.fachFilter='Alle';cal.sel='';cal.m='monat';laden().then(()=>{render();menu()});return}
   if(g('#pr')){const n=prompt('Neuer Name',prof().name);if(n){const l=profile();l.find(p=>p.id===prof().id).name=n;setP(l);render();menu()}return}
   if(g('#pd')){if(confirm('Profil "'+prof().name+'" mit allen lokalen Daten löschen?')){const k=key(),id=prof().id;localStorage.removeItem(k);setP(profile().filter(p=>p.id!==id));localStorage.setItem(AK,profile()[0].id);laden().then(()=>{render();menu()})}return}
   if(x=g('[data-a]')){const l=profile();l.find(p=>p.id===prof().id).art=x.dataset.a;setP(l);render();return menu()}
@@ -148,6 +196,9 @@ document.addEventListener('click',ev=>{const t=ev.target,g=s=>t.closest(s);let x
   if(x=g('[data-t]')){const id=x.dataset.t,e=id.startsWith('E')?db.erledigung.find(y=>'E'+y.id===id):db.ereignis.find(y=>y.id===id);
     if(e){e.status_eingabe=e.status_eingabe==='erledigt'?'offen':'erledigt';save();render()}return}
   if(x=g('[data-fp]')){cal.fp=x.dataset.fp;render();return}
+  if(x=g('[data-fach-open]')){cal.fach=x.dataset.fachOpen;cal.fachFilter='Alle';render();scrollTo(0,0);return}
+  if(g('[data-fach-back]')){cal.fach='';cal.fachFilter='Alle';render();scrollTo(0,0);return}
+  if(x=g('[data-fach-filter]')){cal.fachFilter=x.dataset.fachFilter;render();return}
   if(x=g('[data-lweek]')){const d=cal.loadDate?C.parse(cal.loadDate):jetzt();d.setDate(d.getDate()+Number(x.dataset.lweek)*7);cal.loadDate=C.iso(d);render();return}
   if(x=g('[data-cm]')){cal.m=x.dataset.cm;cal.sel='';render();return}
   if(g('#kal-neu')){cal.form=true;cal.draft=null;render();return}
