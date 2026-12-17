@@ -31,7 +31,7 @@
   }
   function add(){var neu=false;m.querySelectorAll('.scroll:not([data-tn])').forEach(function(s){s.setAttribute('data-tn','1');var b=document.createElement('div');b.className='tnav';b.innerHTML='<button type="button" data-cs="-1" aria-label="Vorherige Tabellenspalte">&lt;</button><span class="cl"></span><button type="button" data-cs="1" aria-label="Nächste Tabellenspalte">&gt;</button><button type="button" data-excel aria-label="Zur Detailansicht wechseln; besser auf dem Laptop" title="Detailansicht: besser auf dem Laptop">Zur Detailansicht</button>';s.parentNode.insertBefore(b,s);neu=true});if(neu)apply()}
   new MutationObserver(add).observe(m,{childList:true,subtree:true});
-  m.addEventListener('click',function(e){var x=e.target.closest('[data-excel]');if(x){localStorage.setItem(modeKey(),isExcel()?'0':'1');cur=0;apply();return}var c=e.target.closest('[data-cs]');if(c&&!c.disabled){cur=Math.max(0,Math.min(maxK(),cur+Number(c.getAttribute('data-cs'))));apply()}});
+  m.addEventListener('click',function(e){var x=e.target.closest('button[data-excel]');if(x){localStorage.setItem(modeKey(),isExcel()?'0':'1');cur=0;apply();return}var c=e.target.closest('[data-cs]');if(c&&!c.disabled){cur=Math.max(0,Math.min(maxK(),cur+Number(c.getAttribute('data-cs'))));apply()}});
   m.addEventListener('keydown',function(e){if(e.key==='Enter'&&e.target.closest('[contenteditable="true"]')){e.preventDefault();e.target.blur()}});
   add();
 })();
