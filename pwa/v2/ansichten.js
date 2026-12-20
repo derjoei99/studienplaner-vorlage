@@ -45,7 +45,7 @@ function zeitleiste(tl,evs,db,einzel,zeitfenster={}){
     h0=Math.min(h0,Math.floor(s/60));h1=Math.max(h1,Math.ceil(t/60));
     return{e,s,t};
   })));
-  const gh=(h1-h0)*H,tpl=`grid-template-columns:44px repeat(${n},minmax(${n>1?90:0}px,1fr))`;
+  const gh=(h1-h0)*H,tpl=`grid-template-columns:36px repeat(${n},minmax(0,1fr))`;
   const box=e=>`<input type="checkbox" data-t="${esc(e.id)}" ${e.status_eingabe==='erledigt'?'checked':''} aria-label="erledigt"> `;
   const fn=e=>{const f=fach(e.fach_id);return f?' <small>'+esc(f.kurzname||f.name)+'</small>':''};
   const blk=x=>{
@@ -57,8 +57,8 @@ function zeitleiste(tl,evs,db,einzel,zeitfenster={}){
   const nm=jetzt.getHours()*60+jetzt.getMinutes();
   const cols=items.map((l,i)=>`<div class="ag-c${keys[i]===heute?' h':''}" data-date="${keys[i]}" data-h0="${h0}" data-h1="${h1}" style="height:${gh}px">${l.map(blk).join('')}${keys[i]===heute&&nm>=h0*60&&nm<=h1*60?`<div class="ag-jetzt" style="top:${(nm-h0*60)*H/60}px"></div>`:''}</div>`).join('');
   const std=[...Array(h1-h0).keys()].map(i=>`<span style="top:${i*H}px">${hh(h0+i)}</span>`).join('');
-  const leer=proTag.every(l=>!l.length)?`<p>Keine Einträge ${n>1?'in dieser Woche':'an diesem Tag'}.</p>`:'';
-  return `<div class="ag-w"><div class="ag-in" style="min-width:${n>1?44+n*90:0}px"><div class="ag-r" style="${tpl}"><div></div>${kopf}</div><div class="ag-r ag-gz" style="${tpl}"><div class="ag-l">ganztägig</div>${gz}</div><div class="ag-r" style="${tpl}"><div class="ag-std" style="height:${gh}px">${std}</div>${cols}</div></div></div>${leer}`;
+  const leer=proTag.every(l=>!l.length)?`<p>Keine Einträge ${n>1?'in diesem Zeitraum':'an diesem Tag'}.</p>`:'';
+  return `<div class="ag-w"><div class="ag-in" style="width:100%;min-width:0"><div class="ag-r" style="${tpl}"><div></div>${kopf}</div><div class="ag-r ag-gz" style="${tpl}"><div class="ag-l">ganztägig</div>${gz}</div><div class="ag-r" style="${tpl}"><div class="ag-std" style="height:${gh}px">${std}</div>${cols}</div></div></div>${leer}`;
 }
 function semester(a,b,evs){
   const heute=C.iso(new Date()),ka=C.iso(a),kb=C.iso(b),proTag={};
@@ -89,20 +89,20 @@ function anwenden(){
   const main=document.querySelector('main');
   if(!main||main.querySelector('.ag-w,.ag-sem,.ag-warn'))return;
   const b=main.querySelector('.seg [data-cm].a'),cn=main.querySelector('.cn'),tb=cn&&cn.querySelector('b');
-  if(!b||!tb||!(['tag','woche','semester'].includes(b.dataset.cm)||/^e\d+$/.test(b.dataset.cm)))return;
+  if(!b||!tb||!(['tag','3tage','woche','semester'].includes(b.dataset.cm)||/^e\d+$/.test(b.dataset.cm)))return;
   const r=tage(tb.textContent),db=laden(),alt=cn.nextElementSibling;
   if(!r||!db||!alt)return;
   const evs=C.events(db),m=b.dataset.cm;
   if(m==='semester')alt.insertAdjacentHTML('beforebegin',semester(r.a,r.b,evs)+'<h2>Alle Termine im Semester</h2>');
   else if(m[0]==='e'){
     const w=warnung(r.a,r.b,db),ok=sessionStorage.getItem('ag-ok-'+tb.textContent)==='1';
-    if(!main.querySelector('[data-ekill]'))cn.insertAdjacentHTML('afterend','<p><button type="button" data-ekill="'+esc(m)+'">\ud83d\uddd1 Phase l\u00f6schen</button></p>');
-    const lang=(r.b-r.a)/864e5>366?'<p>Diese Phase ist l\u00e4nger als ein Jahr, die Ansicht wird lang.</p>':'';
-    if(w&&!ok)alt.insertAdjacentHTML('beforebegin','<div class="ag-warn" role="alert"><span>\u26a0 '+esc(w.t)+'</span>'+(w.ig?'<button type="button" data-warnx="'+esc(tb.textContent)+'">Ignorieren und anzeigen</button>':'')+'</div>');
+    if(!main.querySelector('[data-ekill]'))cn.insertAdjacentHTML('afterend','<p><button type="button" data-ekill="'+esc(m)+'">🗑 Phase löschen</button></p>');
+    const lang=(r.b-r.a)/864e5>366?'<p>Diese Phase ist länger als ein Jahr, die Ansicht wird lang.</p>':'';
+    if(w&&!ok)alt.insertAdjacentHTML('beforebegin','<div class="ag-warn" role="alert"><span>⚠ '+esc(w.t)+'</span>'+(w.ig?'<button type="button" data-warnx="'+esc(tb.textContent)+'">Ignorieren und anzeigen</button>':'')+'</div>');
     else alt.insertAdjacentHTML('beforebegin',lang+semester(r.a,r.b,evs)+'<h2>Alle Termine in dieser Phase</h2>');
   }
   else{
-    const tl=m==='tag'?[r.a]:[...Array(7).keys()].map(i=>new Date(r.a.getFullYear(),r.a.getMonth(),r.a.getDate()+i));
+    const tl=m==='tag'?[r.a]:m==='3tage'?[0,1,2].map(i=>new Date(r.a.getFullYear(),r.a.getMonth(),r.a.getDate()+i)):[...Array(7).keys()].map(i=>new Date(r.a.getFullYear(),r.a.getMonth(),r.a.getDate()+i));
     const h0=Number(cn.dataset.h0),h1=Number(cn.dataset.h1);
     alt.outerHTML=zeitleiste(tl,evs,db,m==='tag',{von:Number.isFinite(h0)?h0:8,bis:Number.isFinite(h1)?h1:18});
   }
@@ -145,7 +145,7 @@ document.addEventListener('click',ev=>{
   if(!x)return;
   const i=Number(x.getAttribute('data-ekill').slice(1)),k='sp2-eigene'+aktiv().id;
   let l=[];try{l=JSON.parse(localStorage.getItem(k)||'[]')}catch(e){}
-  if(!l[i]||!confirm('Phase "'+l[i].n+'" l\u00f6schen? Die Termine bleiben erhalten.'))return;
+  if(!l[i]||!confirm('Phase "'+l[i].n+'" löschen? Die Termine bleiben erhalten.'))return;
   l.splice(i,1);localStorage.setItem(k,JSON.stringify(l));location.reload();
 });
 const KEY=()=>aktiv().id==='p0'?'planer-db':'sp2-db-'+aktiv().id;
