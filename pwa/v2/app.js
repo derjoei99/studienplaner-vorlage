@@ -164,13 +164,11 @@ function render(){
 function go(i){if(i!==seite){cal.fach='';cal.fachFilter='Alle'}seite=Math.max(0,Math.min(SEITEN.length-1,i));render();scrollTo(0,0)}
 function menu(mode,hinweis){if(mode!=='settings'&&mode!=='more'){hinweis=mode||hinweis;mode='settings'}const ov=$('#ov'),close='<button id="mx" type="button">Schließen</button>';ov.hidden=false;ov.dataset.mode=mode;ov.setAttribute('aria-label',mode==='settings'?'Einstellungen':'Weitere Bereiche');$('#mb').setAttribute('aria-expanded',String(mode==='settings'));$('#art').setAttribute('aria-expanded',String(mode==='more'));
   if(mode==='more'){ov.innerHTML=`${close}<h2>Bereiche und Erweiterungen</h2><div class="tiles">${SEITEN.map((s,i)=>`<button class="tile${i===seite?' a':''}" data-g="${i}">${s[2]}<br>${esc(name(i))}</button>`).join('')}</div>`;return}
-  ov.innerHTML=`${close}<h2>Einstellungen</h2>${hinweis?`<p><b>${esc(hinweis)}</b></p>`:''}<h2>Profile</h2><div class="ch">${profile().map(p=>`<button data-pf="${esc(p.id)}" class="${p.id===prof().id?'a':''}">${esc(p.name)}</button>`).join('')}</div><form id="pf"><input name="name" placeholder="Neues Profil, z. B. Master 2" required><select name="art">${ARTEN.map(a=>`<option>${a}</option>`).join('')}</select><button>Profil anlegen</button></form><button id="pr">Umbenennen</button> ${profile().length>1?'<button id="pd">Profil löschen</button>':''}<h2>Art dieses Profils</h2><div class="ch">${ARTEN.map(a=>`<button data-a="${a}" class="${a===art()?'a':''}">${a}</button>`).join('')}</div><h2>Daten</h2><p>Excel-Datei von deinem Gerät:</p><input id="xf" type="file" accept=".xlsx"><p>Oder aus deiner eigenen Cloud (optional):</p><input id="cu" type="url" placeholder="Cloud-Adresse (https://...)" value="${esc(localStorage.getItem(CU)||'')}"><input id="pw" type="password" placeholder="Passwort" autocomplete="off" value="${esc((JSON.parse(localStorage.getItem(PW)||'{}')).pw||'')}"> <button id="cl">Excel aus der Cloud laden</button><p id="cm"></p><button id="ics">Kalender exportieren (.ics)</button> ${db.meta&&db.meta.beispiel?`<button id="rs">Alle Daten zurücksetzen</button>`:''}<h2>Aussehen</h2><p>Helligkeit:</p><input id="t-d" type="range" min="0" max="1" step="0.05" value="${esc(localStorage.getItem('sp2-theme-d')||'0.1')}" aria-label="Helligkeit"><p>Farbe:</p><input id="t-c" type="range" min="0" max="360" step="1" value="${esc(localStorage.getItem('sp2-theme-c')||'142')}" aria-label="Farbton"><h2>Sicherung</h2><button id="ex">Daten als JSON exportieren</button><input id="im" type="file" accept=".json" style="display:none"><button id="imb">Daten aus JSON importieren</button>`;
-}
+  ov.innerHTML=`${close}<h2>Einstellungen</h2>${hinweis?`<p><b>${esc(hinweis)}</b></p>`:''}<h2>Profile</h2><div class="ch">${profile().map(p=>`<button data-pf="${esc(p.id)}" class="${p.id===prof().id?'a':''}">${esc(p.name)}</button>`).join('')}</div><form id="pf"><input name="name" placeholder="Neues Profil, z. B. Master 2" required><select name="art">${ARTEN.map(a=>`<option>${a}</option>`).join('')}</select><button>Profil anlegen</button></form><button id="pr">Umbenennen</button> ${profile().length>1?'<button id="pd">Profil löschen</button>':''}<h2>Art dieses Profils</h2><div class="ch">${ARTEN.map(a=>`<button data-a="${a}" class="${a===art()?'a':''}">${a}</button>`).join('')}</div><h2>Daten</h2><p>Excel-Datei von deinem Gerät:</p><input id="xf" type="file" accept=".xlsx"><p>Oder aus deiner eigenen Cloud (optional):</p><input id="cu" type="url" placeholder="Cloud-Adresse (https://...)" value="${esc(localStorage.getItem(CU)||'')}"><input id="pw" type="password" placeholder="Passwort" autocomplete="off" value="${esc((JSON.parse(localStorage.getItem(PW)||'{}')).pw||'')}"> <button id="cl">Excel aus der Cloud laden</button><p id="cm"></p><button id="ics">Kalender exportieren (.ics)</button> ${db.meta&&db.meta.beispiel?'':'<button id="rs">Alle Daten zurücksetzen</button>'}`}
 async function importiere(f){const imp=X.mapWorkbook(await X.readXlsx(f),db.einstellung.listen),r=X.mergeImport(db,imp),nf=r.neu.fach.length,ne=r.neu.ereignis.length,ng=r.neu.erledigung.length;
-  if(!confirm(`Excel-Daten mit diesem Profil zusammenführen?\n\n${nf} Fächer, ${ne} Termine, ${ng} Aufgaben.\n\n(vorhandene Daten bleiben erhalten)`))return;
-  X.applyMerge(db,r);Object.assign(db.einstellung,imp.einstellung);db.meta={...db.meta,beispiel:false};save();
-  $('#cm').textContent=`Zusammengeführt: ${nf} Fächer, ${ne} Termine, ${ng} Aufgaben neu (${r.vorhanden} bereits vorhanden).`;render();
-}
+  if(!confirm(`Excel-Daten mit diesem Profil zusammenführen?\nNeu: ${nf} Fächer, ${ne} Termine, ${ng} Aufgaben.\nBereits vorhandene Daten bleiben erhalten.`))return;
+  X.applyMerge(db,r);Object.assign(db.einstellung,imp.einstellung);db.meta={...(db.meta||{}),beispiel:false};save();
+  $('#cm').textContent=`Zusammengeführt: ${nf} Fächer, ${ne} Termine, ${ng} Aufgaben neu; ${r.vorhanden} bereits vorhanden.`;render()}
 async function cloud(){const m=$('#cm'),u=$('#cu').value.trim(),p=$('#pw').value.trim();
   if(!u.startsWith('https://')){m.textContent='Bitte eine Cloud-Adresse mit https:// eingeben.';return}
   if(!p){m.textContent='Bitte Passwort eingeben.';return}
@@ -178,33 +176,26 @@ async function cloud(){const m=$('#cm'),u=$('#cu').value.trim(),p=$('#pw').value
   try{const r=await fetch(u,{headers:{Authorization:'Bearer '+p},cache:'no-store'});
     if(r.status===401)throw new Error('Passwort falsch');if(!r.ok)throw new Error('HTTP '+r.status);
     const b=await r.blob(),h=new Uint8Array(await b.slice(0,2).arrayBuffer());if(h[0]!==0x50||h[1]!==0x4B)throw new Error('keine Excel-Datei erhalten');
-    await importiere(new File([b],'p.xlsx'));
-  }catch(e){m.textContent='Abruf nicht möglich: '+e.message}
-}
-function ics(){
-  const BS=String.fromCharCode(92),NL=String.fromCharCode(10),CR=String.fromCharCode(13),ex=s=>String(s).split(BS).join(BS+BS).split(';').join(BS+';').split(',').join(BS+',').split(NL).join(BS+'n'),dk=d=>d.split('-').join(''),now=new Date().toISOString().slice(0,19).split('-').join('').split(':').join('')+'Z';
+    await importiere(new File([b],'p.xlsx'))}
+  catch(e){m.textContent='Abruf nicht möglich: '+e.message}}
+function ics(){const BS=String.fromCharCode(92),NL=String.fromCharCode(10),CR=String.fromCharCode(13),ex=s=>String(s||'').split(BS).join(BS+BS).split(';').join(BS+';').split(',').join(BS+',').split(NL).join(BS+'n'),dk=d=>d.split('-').join(''),now=new Date().toISOString().slice(0,19).split('-').join('').split(':').join('')+'Z';
   const L=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Studienplaner//DE','X-WR-CALNAME:Studienplaner'];
-  for(const e of C.events(db)){
-    if(!e.datum)continue;const nx=new Date(e.datum+'T12:00');nx.setDate(nx.getDate()+1);
+  for(const e of C.events(db)){if(!e.datum)continue;const nx=new Date(e.datum+'T12:00');nx.setDate(nx.getDate()+1);
     L.push('BEGIN:VEVENT','UID:'+e.id+'@studienplaner','DTSTAMP:'+now);
-    if(e.von)L.push('DTSTART:'+dk(e.datum)+'T'+e.von.split(':').join('')+'00','DTEND:'+dk(e.datum)+'T'+(e.bis||e.von).split(':').join('')+'00');
-    else L.push('DTSTART;VALUE=DATE:'+dk(e.datum),'DTEND;VALUE=DATE:'+dk(C.iso(nx)));
-    L.push('SUMMARY:'+ex(e.titel));if(e.status_eingabe==='abgesagt')L.push('STATUS:CANCELLED');L.push('END:VEVENT');
-  }
-  L.push('END:VCALENDAR');const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([L.join(CR+NL)+CR+NL],{type:'text/calendar'}));a.download='studienplaner.ics';a.click();
-}
-document.addEventListener('click',ev=>{
-  const t=ev.target,g=s=>t.closest(s);let x;
-  if(g('#mb')){menu('settings');return}if(g('#art')){menu('more');return}
+    if(e.von)L.push('DTSTART:'+dk(e.datum)+'T'+e.von.split(':').join('')+'00','DTEND:'+dk(e.datum)+'T'+(e.bis||e.von).split(':').join('')+'00');else L.push('DTSTART;VALUE=DATE:'+dk(e.datum),'DTEND;VALUE=DATE:'+dk(C.iso(nx)));
+    L.push('SUMMARY:'+ex(e.titel));if(e.status_eingabe==='abgesagt')L.push('STATUS:CANCELLED');L.push('END:VEVENT')}
+  L.push('END:VCALENDAR');const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([L.join(CR+NL)+CR+NL],{type:'text/calendar'}));a.download='studienplaner.ics';a.click()}
+document.addEventListener('click',ev=>{const t=ev.target,g=s=>t.closest(s);let x;
+  if(g('#mb'))return menu('settings');if(g('#art'))return menu('more');
   if(g('#mx')){$('#ov').hidden=true;$('#mb').setAttribute('aria-expanded','false');$('#art').setAttribute('aria-expanded','false');return}
-  if(x=g('[data-g]')){$('#ov').hidden=true;go(Number(x.dataset.g));return}
+  if(x=g('[data-g]')){$('#ov').hidden=true;return go(Number(x.dataset.g))}
   if(x=g('[data-pf]')){localStorage.setItem(AK,x.dataset.pf);cal.fp='';cal.fach='';cal.fachFilter='Alle';cal.sel='';cal.m='monat';laden().then(()=>{render();menu()});return}
-  if(g('#pr')){const n=prompt('Neuer Name:',prof().name);if(n){const l=profile();l.find(p=>p.id===prof().id).name=n;setP(l);render();menu()}return}
-  if(g('#pd')){if(confirm(`Profil "${prof().name}" mit allen lokalen Daten löschen?`)){const k=key(),id=prof().id;localStorage.removeItem(k);setP(profile().filter(p=>p.id!==id));localStorage.setItem(AK,profile()[0].id);laden().then(()=>{render();menu()})}return}
-  if(x=g('[data-a]')){const l=profile();l.find(p=>p.id===prof().id).art=x.dataset.a;setP(l);render();menu();return}
-  if(g('#cl')){cloud();return}if(g('#ics')){ics();return}
+  if(g('#pr')){const n=prompt('Neuer Name',prof().name);if(n){const l=profile();l.find(p=>p.id===prof().id).name=n;setP(l);render();menu()}return}
+  if(g('#pd')){if(confirm('Profil "'+prof().name+'" mit allen lokalen Daten löschen?')){const k=key(),id=prof().id;localStorage.removeItem(k);setP(profile().filter(p=>p.id!==id));localStorage.setItem(AK,profile()[0].id);laden().then(()=>{render();menu()})}return}
+  if(x=g('[data-a]')){const l=profile();l.find(p=>p.id===prof().id).art=x.dataset.a;setP(l);render();return menu()}
+  if(g('#cl'))return cloud();if(g('#ics'))return ics();
   if(g('#rs')){if(confirm('Alle lokalen Daten löschen? Die Excel-Datei in der Cloud bleibt unberührt.')){localStorage.removeItem(KEY);location.reload()}return}
-  if(g('#pv')){go(seite-1);return}if(g('#nx')){go(seite+1);return}
+  if(g('#pv'))return go(seite-1);if(g('#nx'))return go(seite+1);
   if(x=g('[data-t]')){const id=x.dataset.t,e=id.startsWith('E')?db.erledigung.find(y=>'E'+y.id===id):db.ereignis.find(y=>y.id===id);
     if(e){e.status_eingabe=e.status_eingabe==='erledigt'?'offen':'erledigt';save();render()}return}
   if(x=g('[data-fp]')){cal.fp=x.dataset.fp;render();return}
@@ -215,16 +206,16 @@ document.addEventListener('click',ev=>{
   if(x=g('[data-cm]')){cal.m=x.dataset.cm;cal.sel='';render();return}
   if(g('#kal-neu')){cal.form=true;cal.draft=null;render();return}
   if(g('#kal-cancel')){cal.form=false;cal.draft=null;render();return}
-  if(g('#eg')){const n=prompt('Name der Ansicht (z. B. Prüfungsphase):'),a=prompt('Beginn (JJJJ-MM-TT):'),b=prompt('Ende (JJJJ-MM-TT):');
+  if(g('#eg')){const n=prompt('Name der Ansicht (z. B. Prüfungsphase)'),a=prompt('Beginn (JJJJ-MM-TT)'),b=prompt('Ende (JJJJ-MM-TT)');
     if(n&&!isNaN(Date.parse(a))&&!isNaN(Date.parse(b))){const l=eig();l.push({n,a,b});localStorage.setItem(EIG+prof().id,JSON.stringify(l));cal.m='e'+(l.length-1);render()}return}
   if(g('#cp')||g('#cn')){const s=g('#cp')?-1:1,d=cal.d,m=cal.m;cal.sel='';
     cal.d=m==='tag'?new Date(d.getFullYear(),d.getMonth(),d.getDate()+s):m==='3tage'?new Date(d.getFullYear(),d.getMonth(),d.getDate()+3*s):m==='woche'?new Date(d.getFullYear(),d.getMonth(),d.getDate()+7*s):m==='monat'?new Date(d.getFullYear(),d.getMonth()+s,1):m==='semester'?new Date(d.getFullYear(),d.getMonth()+6*s,1):new Date(d.getFullYear()+s,0,1);render();return}
   if(x=g('[data-jm]')){cal.d=new Date(cal.d.getFullYear(),Number(x.dataset.jm),1);cal.m='monat';render();return}
-  if(x=g('.kt')){x.dataset.d&&(cal.sel=cal.sel===x.dataset.d?'':x.dataset.d);render()}
+  if((x=g('.kt'))&&x.dataset.d){cal.sel=cal.sel===x.dataset.d?'':x.dataset.d;render()}
 });
 document.addEventListener('change',ev=>{const x=ev.target.closest('[data-status]');if(!x)return;const id=x.dataset.status,e=id.startsWith('E')?db.erledigung.find(y=>'E'+y.id===id):db.ereignis.find(y=>y.id===id);if(e){e.status_eingabe=x.value;save();render()}});
-function excelDatum(s){s=String(s).trim();let m;if((m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(s))){const d=new Date(m[1],m[2]-1,m[3]);return d.getFullYear()==m[1]&&d.getMonth()==m[2]-1&&d.getDate()==m[3]?s:''}if((m=/^(\d{1,2})\.(\d{1,2})\.(\d{4})$/.exec(s))){const d=new Date(m[3],m[2]-1,m[1]);return d.getFullYear()==m[3]&&d.getMonth()==m[2]-1&&d.getDate()==m[1]?`${m[3]}-${m[2].padStart(2,'0')}-${m[1].padStart(2,'0')}`:''}return''}
-function excelCommit(cell,notify=false){
+function excelDatum(s){s=String(s||'').trim();let m;if((m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(s))){const d=new Date(+m[1],+m[2]-1,+m[3]);return d.getFullYear()===+m[1]&&d.getMonth()===+m[2]-1&&d.getDate()===+m[3]?s:''}if((m=/^(\d{2})\.(\d{2})\.(\d{4})$/.exec(s))){const d=new Date(+m[3],+m[2]-1,+m[1]);return d.getFullYear()===+m[3]&&d.getMonth()===+m[2]-1&&d.getDate()===+m[1]?m[3]+'-'+m[2]+'-'+m[1]:''}return''}
+function excelCommit(cell){
   const row=cell.closest('tr[data-eid]'),id=row&&row.dataset.eid;if(!id)return;
   const task=id.startsWith('E'),target=task?db.erledigung.find(y=>'E'+y.id===id):db.ereignis.find(y=>y.id===id),col=cell.dataset.excelCol;
   if(!target)return;
@@ -232,50 +223,38 @@ function excelCommit(cell,notify=false){
   let invalid='';
   if(col==='titel'){if(!value)invalid='Der Titel darf nicht leer sein.';else target.titel=value}
   else if(col==='datum'){
-    const parts=task?value.split(/\s*[-–]\s*/):[value],a=excelDatum(parts[0]),b=excelDatum(parts[1]||parts[0]);
-    if(!a||!b||b<a)invalid='Datum bitte als TT.MM.JJJJ oder JJJJ-MM-TT eingeben (bei Aufgaben ist auch ein Von–Bis-Zeitraum möglich).';
+    const parts=task?value.split(/\s+–\s+/):[value],a=excelDatum(parts[0]),b=excelDatum(parts[1]||parts[0]);
+    if(!a||!b||b<a)invalid='Datum bitte als TT.MM.JJJJ oder JJJJ-MM-TT eingeben; bei Aufgaben ist auch ein Von–Bis-Zeitraum möglich.';
     else if(task){target.datum=a;target.erledigen_bis=b}else target.datum=a;
   }
   else if(col==='zeit'){
-    const m=/^(?:([01]?\d|2[0-3]):([0-5]\d))?(?:\s*[-–]\s*([01]?\d|2[0-3]):([0-5]\d))?$/.exec(value);
-    if(!m||(!m[1]&&!m[3])||(m[1]&&m[3]&&m[3]<=m[1]))invalid='Zeit bitte als HH:MM oder HH:MM-HH:MM eingeben (Ende nach Beginn).';
-    else{target.von=m[1]?`${m[1].padStart(2,'0')}:${m[2]}`:'';target.bis=m[3]?`${m[3].padStart(2,'0')}:${m[4]}`:''}
+    const m=/^\s*((?:[01]\d|2[0-3]):[0-5]\d)?\s*(?:[-–]\s*((?:[01]\d|2[0-3]):[0-5]\d))?\s*$/.exec(value);
+    if(!m||(!m[1]&&m[2])||(m[1]&&m[2]&&m[2]<=m[1]))invalid='Zeit bitte als HH:MM oder HH:MM-HH:MM eingeben (Ende nach Beginn).';
+    else{target.von=m[1]||'';target.bis=m[2]||''}
   }
   else if(col==='fach'){
-    const f=value?db.fach.find(x=>x.id.toLowerCase()===value.toLowerCase()||x.name.toLowerCase()===value.toLowerCase()||(x.kurzname&&x.kurzname.toLowerCase()===value.toLowerCase())):null;
+    const f=value?db.fach.find(x=>x.id.toLowerCase()===value.toLowerCase()||(x.name||'').toLowerCase()===value.toLowerCase()||(x.kurzname||'').toLowerCase()===value.toLowerCase()):null;
     if(value&&!f)invalid='Fach bitte mit dem vorhandenen Namen, Kurznamen oder der ID eingeben.';else target.fach_id=f?f.id:null;
   }
   else if(col==='art'&&!task){const v=[...new Set([...arten(),target.art])].find(x=>x.toLowerCase()===value.toLowerCase());if(!v)invalid='Art bitte aus den vorhandenen Terminarten wählen.';else target.art=v}
-  if(invalid){render();if(notify)alert(invalid);return}
+  if(invalid){render();alert(invalid);return}
   save();
 }
-document.addEventListener('focusout',ev=>{const cell=ev.target.closest('td[data-excel-col]');if(!cell||(!document.body.classList.contains('excel-mode')&&localStorage.getItem('sp2-excel-mode-'+prof().id)!=='1'))return;excelCommit(cell,true)});
-document.addEventListener('keydown',ev=>{
-  if(ev.key!=='Enter'||ev.shiftKey||ev.altKey||ev.ctrlKey||ev.metaKey)return;
-  const cell=ev.target.closest('td[data-excel-col]');if(!cell||(!document.body.classList.contains('excel-mode')&&localStorage.getItem('sp2-excel-mode-'+prof().id)!=='1'))return;
-  ev.preventDefault();excelCommit(cell,true);cell.blur();
-});
-document.addEventListener('change',ev=>{
-  if(ev.target.id!=='kal-von'&&ev.target.id!=='kal-bis')return;const z=zeitfenster(),v=Number(ev.target.value);
-  if(ev.target.id==='kal-von'){z.von=v;if(z.bis<=z.von)z.bis=Math.min(24,z.von+1)}
-  else{z.bis=v;if(z.bis<=z.von)z.von=Math.max(0,z.bis-1)}
-  localStorage.setItem(KALZEIT(),JSON.stringify(z));render();
-});
+document.addEventListener('focusout',ev=>{const cell=ev.target.closest('td[data-excel-col]');if(!cell||!document.body.classList.contains('excel-mode')||localStorage.getItem('sp2-excel-mode-'+prof().id)!=='1')return;excelCommit(cell)},true);
+document.addEventListener('change',ev=>{if(ev.target.id!=='kal-von'&&ev.target.id!=='kal-bis')return;const z=zeitfenster(),v=Number(ev.target.value);if(ev.target.id==='kal-von'){z.von=v;if(z.bis<=z.von)z.bis=Math.min(24,z.von+1)}else{z.bis=v;if(z.bis<=z.von)z.von=Math.max(0,z.bis-1)}localStorage.setItem(KALZEIT(),JSON.stringify(z));render()});
 document.addEventListener('click',ev=>{
   if(ev.target.closest('#mb,#art'))requestAnimationFrame(()=>{const b=$('#mx');if(b&&!$('#ov').hidden)b.focus()});
   if(ev.target.closest('#mx'))requestAnimationFrame(()=>$('#mb').focus());
 });
 document.addEventListener('change',async ev=>{if(ev.target.id!=='xf'||!ev.target.files[0])return;try{await importiere(ev.target.files[0])}catch(e){$('#cm').textContent='Datei nicht lesbar: '+e.message}});
-document.addEventListener('submit',ev=>{
-  ev.preventDefault();const d=Object.fromEntries(new FormData(ev.target));
+document.addEventListener('submit',ev=>{ev.preventDefault();const d=Object.fromEntries(new FormData(ev.target));
   if(ev.target.id==='nf'){db.ereignis.push({id:'T'+Date.now(),datum:d.datum,von:d.von,bis:d.bis,fach_id:d.fach_id||null,titel:d.titel,art:d.art,status_eingabe:'offen',verschoben_auf:'',quelle:'App',notiz:'',serie_id:'',ext_uid:''});if(cal.form){cal.form=false;cal.draft=null;cal.sel=d.datum;cal.d=new Date(d.datum+'T12:00:00')}}
-  else if(ev.target.id==='ef'){if(d.erledigen_bis&&d.erledigen_bis<d.datum){alert('Das Bis-Datum muss am oder nach dem Von-Datum liegen.');return}db.erledigung.push({id:'G'+Date.now(),datum:d.datum,erledigen_bis:d.erledigen_bis||d.datum,von:'',bis:'',fach_id:d.fach_id||null,kategorie:d.kategorie,bereich:d.bereich,titel:d.titel,status_eingabe:'offen'})}
-  else if(ev.target.id==='ff')db.fach.push({id:'F'+Date.now(),name:d.name,kurzname:d.name.slice(0,8),farbe:'#217346',ects:Number(d.ects)||0,reihenfolge:db.fach.length+1,semester_id:d.semester_id});
-  else if(ev.target.id==='sf')db.semester.push({id:'S'+Date.now(),name:d.name,art:'Semester',beginn:d.beginn,ende:d.ende});
-  else if(ev.target.id==='nof'){const v=Number(d.versuch)||1,nt=String(d.note||'').trim();db.note=(db.note||[]).filter(x=>!(x.fach_id===d.fach_id&&Number(x.versuch)===v));if(nt)db.note.push({fach_id:d.fach_id,versuch:v,note:nt})}
+  else if(ev.target.id==='ef'){if(d.erledigen_bis<d.datum){alert('Das Bis-Datum muss am oder nach dem Von-Datum liegen.');return}db.erledigung.push({id:'G'+Date.now(),datum:d.datum,erledigen_bis:d.erledigen_bis,von:'',bis:'',fach_id:d.fach_id||null,kategorie:d.kategorie||'',bereich:d.bereich||'',titel:d.titel,status_eingabe:'offen'})}
+  else if(ev.target.id==='ff'){db.fach.push({id:'F'+Date.now(),name:d.name,kurzname:d.name.slice(0,8),farbe:'#217346',ects:Number(d.ects)||0,reihenfolge:db.fach.length+1,semester_id:d.semester_id||''})}
+  else if(ev.target.id==='sf'){db.semester.push({id:'S'+Date.now(),name:d.name,art:'Semester',beginn:d.beginn,ende:d.ende})}
+  else if(ev.target.id==='nof'){const v=Number(d.versuch)||1,nt=String(d.note||'').trim();db.note=db.note.filter(x=>!(x.fach_id===d.fach_id&&Number(x.versuch)===v));if(nt)db.note.push({fach_id:d.fach_id,versuch:v,note:nt})}
   else if(ev.target.id==='pf'){const l=profile(),id='p'+Date.now();l.push({id,name:d.name,art:d.art});setP(l);localStorage.setItem(AK,id);cal.fp='';cal.sel='';laden().then(()=>{render();menu()});return}
-  else return;save();render();
-});
+  else return;save();render()});
 async function laden(){
   db=JSON.parse(localStorage.getItem(key())||'null');
   if(!db){const b=await(await fetch('../data/beispiel.json')).json();db=prof().id==='p0'?b:{...b,meta:{},fach:[],semester:[],ereignis:[],erledigung:[],note:[]};save()}
