@@ -1,6 +1,8 @@
 import*as C from '../core.js';
 import*as X from '../xlsx-import.js';
 const $=s=>document.querySelector(s);
+let readyResolve;
+const ready=new Promise(resolve=>{readyResolve=resolve});
 const esc=s=>String(s??'').split('&').join('&amp;').split('<').join('&lt;').split('>').join('&gt;').split('"').join('&quot;');
 const KEY='planer-db',ART='sp2-art',EIG='sp2-eigene',PW='planer-cloud',CU='sp2-cloud-url';
 const ARTEN=['Bachelor','Master','Diplom','Doktorat','Projektmanagement'];
@@ -280,7 +282,7 @@ async function laden(){
   db.erledigung=db.erledigung||[];db.note=db.note||[];db.semester=db.semester||[];db.ereignis=db.ereignis||[];db.fach=db.fach||[];
   db.einstellung=Object.assign({vorlauf_in_arbeit_tage:7,wochen_bis_fach_erledigt:4},db.einstellung||{});
 }
-window.SP={SEITEN,P,go,render,esc,prof,ready,reloadFromStorage:async()=>{await ready;await laden();render()}};
-window.SP.openCalendarDraft=(datum,von,bis)=>{cal.sel=datum;cal.d=new Date(datum+'T12:00:00');cal.draft={datum,von,bis};cal.form=true;render();requestAnimationFrame(()=>{const x=$('#nf input[name=titel]');if(x)x.focus()})};
-Object.defineProperty(window.SP,'seite',{get(){return seite},set(v){seite=v}});
+window.SP={SEITEN,P,go,render,esc,prof,openCalendarDraft(datum,von,bis){cal.sel=datum;cal.d=new Date(datum+'T12:00:00');cal.draft={datum,von,bis};cal.form=true;render();requestAnimationFrame(()=>{const x=$('#nf input[name=titel]');if(x)x.focus()})},get seite(){return seite},set seite(v){seite=v}};
+window.SP.ready=ready;
+window.SP.reloadFromStorage=async()=>{await ready;await laden();render()};
 (async()=>{try{await laden();render();if(!art())menu('Willkommen! Wähle zuerst deine Einrichtung.')}finally{readyResolve()}})();
