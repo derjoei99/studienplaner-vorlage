@@ -37,7 +37,4 @@
   var ov=document.getElementById('ov');if(ov){new MutationObserver(function(){settings();var open=String(!ov.hidden),b=document.getElementById('mb'),m=document.getElementById('art');if(b)b.setAttribute('aria-expanded',String(!ov.hidden&&ov.dataset.mode==='settings'));if(m)m.setAttribute('aria-expanded',String(!ov.hidden&&ov.dataset.mode==='more'))}).observe(ov,{childList:true,attributes:true,attributeFilter:['hidden']})}
   var main=document.querySelector('main');if(main)new MutationObserver(mark).observe(main,{childList:true});
   var n=0,iv=setInterval(function(){if(window.SP&&SP.SEITEN&&SP.SEITEN.length||++n>100){clearInterval(iv);draw();settings()}},100);
-  var x0=0,y0=0,ok=false;
-  document.addEventListener('touchstart',function(ev){var t=ev.touches[0];x0=t.clientX;y0=t.clientY;ok=ev.touches.length===1&&!ev.target.closest('textarea,input,select,.scroll,.ag-w,#insel,#ov,.tb,.seg')},{passive:true});
-  document.addEventListener('touchend',function(ev){if(!ok||!window.SP)return;ok=false;var t=ev.changedTouches[0],dx=t.clientX-x0,dy=t.clientY-y0;if(Math.abs(dx)<70||Math.abs(dx)<2*Math.abs(dy))return;var s=window.getSelection&&String(window.getSelection());if(s)return;SP.go(SP.seite+(dx<0?1:-1))},{passive:true});
 })();

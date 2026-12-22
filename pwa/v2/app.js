@@ -93,6 +93,7 @@ const neuForm=(datum='',abbrechen=false,zeit={})=>`<details class="neu"${abbrech
 const addT=d=>{const x=new Date(d);return x};
 function zeitr(){const m=cal.m,d=cal.d,y=d.getFullYear(),mo=d.getMonth();
   if(m==='tag')return{a:C.iso(d),b:C.iso(d),t:fmt(C.iso(d))};
+  if(m==='3tage'){const a=d,b=new Date(y,mo,d.getDate()+2);return{a:C.iso(a),b:C.iso(b),t:fmt(C.iso(a))+' bis '+fmt(C.iso(b))}};
   if(m==='woche'){const wd=(d.getDay()+6)%7,a=new Date(y,mo,d.getDate()-wd),b=new Date(y,mo,d.getDate()-wd+6);return{a:C.iso(a),b:C.iso(b),t:fmt(C.iso(a))+' bis '+fmt(C.iso(b))}}
   if(m==='monat')return{a:C.iso(new Date(y,mo,1)),b:C.iso(new Date(y,mo+1,0)),t:new Intl.DateTimeFormat('de-AT',{month:'long',year:'numeric'}).format(d)};
   if(m==='semester'){const z=C.semesterZeitraum(db,d);return z?{a:C.iso(z.a),b:C.iso(z.b),t:'Semester '+fmt(C.iso(z.a))+' bis '+fmt(C.iso(z.b))}:{a:'',b:'',t:'Kein Semester in diesem Zeitraum'}}
@@ -115,8 +116,8 @@ heute(){const t=C.iso(jetzt()),evs=C.events(db),lim=C.iso(new Date(jetzt().getFu
   return `<h2>${new Intl.DateTimeFormat('de-AT',{dateStyle:'full'}).format(jetzt())}</h2><h2>Termine heute</h2>${tbl(tag)}<h2>Aufgaben (bis 7 Tage)</h2>${tbl(auf)}<p>Nächster Termin: ${n?fmt(n.datum)+' '+esc(n.von)+' '+esc(n.titel):'keiner'}</p>`},
 termine(){return `<h2>Alle Termine</h2>${neuForm()}${tbl(C.events(db).filter(e=>e.art!=='Planung'))}`},
   erledigungen(){return `<h2>Erledigungen</h2><details class="neu"><summary>Neue Aufgabe</summary><form id="ef"><input name="titel" placeholder="Aufgabe" required><label class="range-label">Von<input type="date" name="datum" required></label><label class="range-label">Bis<input type="date" name="erledigen_bis" required></label><label class="range-label">Kategorie<select name="kategorie">${selectOpts(taskKategorien(),'Kategorie wählen')}</select></label><label class="range-label">Art / Bereich<select name="bereich">${selectOpts(taskBereiche(),'Art der Erledigung wählen')}</select></label><label class="range-label">${art()==='Projektmanagement'?'Arbeitspaket':'Fach / Modul'}<select name="fach_id">${fachOpt()}</select></label><button>Speichern</button></form></details>${tbl(C.events(db).filter(e=>e.art==='Planung'))}`},
-kalender(){const z=zeitr(),m=cal.m,d=cal.d,evs=C.events(db),E=eig(),zf=zeitfenster(),zeitRaster=m==='tag'||m==='woche';
-  const mod=[['tag','Tag'],['woche','Woche'],['monat','Monat'],['semester','Semester'],['jahr','Jahr'],...E.map((x,i)=>['e'+i,x.n])];
+kalender(){const z=zeitr(),m=cal.m,d=cal.d,evs=C.events(db),E=eig(),zf=zeitfenster(),zeitRaster=m==='tag'||m==='3tage'||m==='woche';
+  const mod=[['tag','Tag'],['3tage','3 Tage'],['woche','Woche'],['monat','Monat'],['semester','Semester'],['jahr','Jahr'],...E.map((x,i)=>['e'+i,x.n])];
   const seg=`<div class="seg">${mod.map(([k,t])=>`<button data-cm="${k}" class="${k===m?'a':''}">${esc(t)}</button>`).join('')}<button id="eg">+ Eigene</button></div>`;
   const nav=m[0]==='e'?`<div class="cn"><b>${esc(z.t)}</b></div>`:`<div class="cn"${zeitRaster?` data-h0="${zf.von}" data-h1="${zf.bis}"`:''}><button id="cp">&lt;</button><b>${esc(z.t)}</b><button id="cn">&gt;</button></div>`;
   const sel=z.a?evs.filter(e=>e.datum>=z.a&&e.datum<=z.b):[];
@@ -208,7 +209,7 @@ document.addEventListener('click',ev=>{const t=ev.target,g=s=>t.closest(s);let x
   if(g('#eg')){const n=prompt('Name der Ansicht (z. B. Prüfungsphase)'),a=prompt('Beginn (JJJJ-MM-TT)'),b=prompt('Ende (JJJJ-MM-TT)');
     if(n&&!isNaN(Date.parse(a))&&!isNaN(Date.parse(b))){const l=eig();l.push({n,a,b});localStorage.setItem(EIG+prof().id,JSON.stringify(l));cal.m='e'+(l.length-1);render()}return}
   if(g('#cp')||g('#cn')){const s=g('#cp')?-1:1,d=cal.d,m=cal.m;cal.sel='';
-    cal.d=m==='tag'?new Date(d.getFullYear(),d.getMonth(),d.getDate()+s):m==='woche'?new Date(d.getFullYear(),d.getMonth(),d.getDate()+7*s):m==='monat'?new Date(d.getFullYear(),d.getMonth()+s,1):m==='semester'?new Date(d.getFullYear(),d.getMonth()+6*s,1):new Date(d.getFullYear()+s,0,1);render();return}
+    cal.d=m==='tag'?new Date(d.getFullYear(),d.getMonth(),d.getDate()+s):m==='3tage'?new Date(d.getFullYear(),d.getMonth(),d.getDate()+3*s):m==='woche'?new Date(d.getFullYear(),d.getMonth(),d.getDate()+7*s):m==='monat'?new Date(d.getFullYear(),d.getMonth()+s,1):m==='semester'?new Date(d.getFullYear(),d.getMonth()+6*s,1):new Date(d.getFullYear()+s,0,1);render();return}
   if(x=g('[data-jm]')){cal.d=new Date(cal.d.getFullYear(),Number(x.dataset.jm),1);cal.m='monat';render();return}
   if((x=g('.kt'))&&x.dataset.d){cal.sel=cal.sel===x.dataset.d?'':x.dataset.d;render()}
 });
