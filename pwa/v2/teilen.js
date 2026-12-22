@@ -3,7 +3,11 @@ var L=localStorage;
 function key(){var p=[],a=L.getItem('sp2-aktiv');try{p=JSON.parse(L.getItem('sp2-profile')||'[]')}catch(e){}
   var pr=p.find(function(x){return x.id===a})||p[0];return!pr||pr.id==='p0'?'planer-db':'sp2-db-'+pr.id}
 function db(){try{return JSON.parse(L.getItem(key())||'null')}catch(e){return null}}
-function finden(id){var d=db();if(!d)return null;var l=(d.ereignis||[]).filter(function(e){return e.id===id})[0];if(!l)return null;
+function finden(id){var d=db();if(!d)return null;var l=null;
+  if(String(id).charAt(0)==='E'){var x=(d.erledigung||[]).filter(function(y){return'E'+y.id===id})[0];
+    if(x)l={id:id,titel:x.titel,datum:x.datum||x.erledigen_bis||'',von:x.von||'',bis:x.bis||'',fach_id:x.fach_id,art:'Planung',frist:x.erledigen_bis||'',notiz:x.notiz||''}}
+  if(!l)l=(d.ereignis||[]).filter(function(e){return e.id===id})[0];
+  if(!l||!l.datum)return null;
   var f=(d.fach||[]).filter(function(x){return x.id===l.fach_id})[0];return{e:l,fach:f?f.name:''}}
 function dt(d){return String(d||'').replace(/-/g,'')}
 function zt(t){var m=/^(\d{1,2}):(\d{2})/.exec(t||'');return m?('0'+m[1]).slice(-2)+m[2]+'00':''}
