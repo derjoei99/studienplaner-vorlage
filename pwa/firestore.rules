@@ -1,0 +1,26 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function owns(userId) {
+      return request.auth != null && request.auth.uid == userId;
+    }
+
+    match /users/{userId}/planner/{documentId} {
+      allow get: if owns(userId) && documentId == 'state';
+      allow create, update: if owns(userId)
+        && documentId == 'state'
+        && request.resource.data.keys().hasOnly(['app', 'schemaVersion', 'data', 'hash', 'revision', 'updatedAt'])
+        && request.resource.data.app == 'studienplaner-v2'
+        && request.resource.data.schemaVersion == 1
+        && request.resource.data.data is map
+        && request.resource.data.hash is string
+        && request.resource.data.revision is string
+        && request.resource.data.updatedAt is timestamp;
+      allow list, delete: if false;
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
