@@ -15,10 +15,21 @@ function block(x,id){var l=Array.isArray(x.schritte)?x.schritte:[],n=l.filter(fu
   return'<div class="schritte" data-sid="'+esc(id)+'"><div class="schritte-kopf"><b>Schritte</b><span>'+n+'/'+l.length+'</span></div>'
    +(l.length?'<ul>'+l.map(function(s){return'<li><label><input type="checkbox" data-schritt-ok="'+esc(s.id)+'"'+(s.erledigt?' checked':'')+'> <span'+(s.erledigt?' class="ok"':'')+'>'+esc(s.titel)+'</span>'+(s.bis?' <small>bis '+fd(s.bis)+'</small>':'')+'</label><button type="button" data-schritt-del="'+esc(s.id)+'" aria-label="Schritt '+esc(s.titel)+' l\u00f6schen">\u2715</button></li>'}).join('')+'</ul>':'')
    +'<form class="schritt-neu"><input name="titel" placeholder="Neuer Schritt" required autocomplete="off"><input type="date" name="bis" aria-label="Bis (optional)"><button>+</button></form></div>'}
+// Gleiche Regel wie fachKategorie in app.js: Termin mit Art "Abgabe" oder Erledigung mit Bereich "Abgabe".
+function istAbgabe(x,id){var s=String(id).charAt(0)==='E'?x.bereich:x.art;return/abgabe/.test(String(s||'').toLocaleLowerCase('de-AT'))}
+var offen={};
+function aufTermine(){var k=window.SP&&SP.SEITEN&&SP.SEITEN[SP.seite];return!!k&&k[0]==='termine'}
 function einbauen(){var m=document.querySelector('main'),d;if(!m)return;
-  var a=m.querySelectorAll('article.fach-entry[data-kat="Abgaben"]');if(!a.length)return;d=load();if(!d)return;
-  a.forEach(function(r){if(r.querySelector('.schritte'))return;var id=r.getAttribute('data-eid'),x=finden(d,id);if(x)r.insertAdjacentHTML('beforeend',block(x,id))})}
-function aendern(id,fn){var d=load();if(!d)return;var x=finden(d,id);if(!x)return;
+  var a=m.querySelectorAll('article.fach-entry[data-kat="Abgaben"]');
+  if(a.length&&(d=load()))a.forEach(function(r){if(r.querySelector('.schritte'))return;var id=r.getAttribute('data-eid'),x=finden(d,id);if(x)r.insertAdjacentHTML('beforeend',block(x,id))});
+  // Alle Termine: eigene Zeile unter jeder Abgabe, auf- und zuklappbar.
+  m.querySelectorAll('tr.schritte-tr').forEach(function(t){var p=t.previousElementSibling;if(!p||p.getAttribute('data-eid')!==t.getAttribute('data-for'))t.remove()});
+  if(!aufTermine())return;var rs=m.querySelectorAll('tr[data-eid]');if(!rs.length)return;d=d||load();if(!d)return;
+  rs.forEach(function(r){var id=r.getAttribute('data-eid'),nx=r.nextElementSibling;if(nx&&nx.classList.contains('schritte-tr'))return;
+    var x=finden(d,id);if(!x||!istAbgabe(x,id))return;var l=Array.isArray(x.schritte)?x.schritte:[],n=l.filter(function(s){return s.erledigt}).length;
+    r.insertAdjacentHTML('afterend','<tr class="schritte-tr" data-for="'+esc(id)+'"><td data-excel-readonly colspan="'+r.children.length+'"><details data-sopen="'+esc(id)+'"'+(offen[id]?' open':'')+'><summary>Schritte '+n+'/'+l.length+'</summary>'+block(x,id)+'</details></td></tr>')})}
+document.addEventListener('toggle',function(e){var t=e.target;if(t&&t.getAttribute&&t.hasAttribute('data-sopen'))offen[t.getAttribute('data-sopen')]=t.open},true);
+function aendern(id,fn){offen[id]=true;var d=load();if(!d)return;var x=finden(d,id);if(!x)return;
   x.schritte=Array.isArray(x.schritte)?x.schritte:[];fn(x.schritte,x);if(!x.schritte.length)delete x.schritte;
   L.setItem(key(),JSON.stringify(d));if(window.SP&&SP.reloadFromStorage)SP.reloadFromStorage()}
 document.addEventListener('change',function(e){var c=e.target;if(!c||!c.hasAttribute||!c.hasAttribute('data-schritt-ok'))return;e.stopPropagation();
