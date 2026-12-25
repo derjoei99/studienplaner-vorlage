@@ -70,7 +70,7 @@ export function fachStatusVerteilung(evs,jetzt,s){
 }
 export function fortschritt(db,evs,jetzt,s){
   return db.fach.slice().sort((a,b)=>a.reihenfolge-b.reihenfolge).map(f=>{
-    const mine=evs.filter(e=>e.fach_id===f.id);
+    const mine=evs.filter(e=>e.fach_id===f.id&&!e.gehoert_zu);
     const alle=mine.length>0&&mine.every(e=>['erledigt','abgesagt'].includes(e.status_eingabe));
     const letzte=mine.reduce((m,e)=>Math.max(m,ende(e).getTime()),0);
     const n=db.note.filter(x=>x.fach_id===f.id).sort((a,b)=>b.versuch-a.versuch)[0];
