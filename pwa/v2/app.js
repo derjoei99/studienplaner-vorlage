@@ -211,6 +211,7 @@ document.addEventListener('click',ev=>{const t=ev.target,g=s=>t.closest(s);let x
   if(g('#cp')||g('#cn')){const s=g('#cp')?-1:1,d=cal.d,m=cal.m;cal.sel='';
     cal.d=m==='tag'?new Date(d.getFullYear(),d.getMonth(),d.getDate()+s):m==='3tage'?new Date(d.getFullYear(),d.getMonth(),d.getDate()+3*s):m==='woche'?new Date(d.getFullYear(),d.getMonth(),d.getDate()+7*s):m==='monat'?new Date(d.getFullYear(),d.getMonth()+s,1):m==='semester'?new Date(d.getFullYear(),d.getMonth()+6*s,1):new Date(d.getFullYear()+s,0,1);render();return}
   if(x=g('[data-jm]')){cal.d=new Date(cal.d.getFullYear(),Number(x.dataset.jm),1);cal.m='monat';render();return}
+  if((x=g('.kt'))&&x.dataset.d&&cal.m==='jahr'){SP.kalOeffnen(x.dataset.d,'tag');return}
   if((x=g('.kt'))&&x.dataset.d){cal.sel=cal.sel===x.dataset.d?'':x.dataset.d;render()}
 });
 document.addEventListener('change',ev=>{const x=ev.target.closest('[data-status]');if(!x)return;const id=x.dataset.status,e=id.startsWith('E')?db.erledigung.find(y=>'E'+y.id===id):db.ereignis.find(y=>y.id===id);if(e){e.status_eingabe=x.value;save();render()}});
@@ -263,5 +264,6 @@ async function laden(){
 }
 window.SP={SEITEN,P,go,render,esc,prof,openCalendarDraft(datum,von,bis){cal.sel=datum;cal.d=new Date(datum+'T12:00:00');cal.draft={datum,von,bis};cal.form=true;render();requestAnimationFrame(()=>{const x=$('#nf input[name=titel]');if(x)x.focus()})},get seite(){return seite},set seite(v){seite=v}};
 window.SP.ready=ready;
+window.SP.kalOeffnen=(datum,modus)=>{const d=new Date(datum+'T12:00:00');if(isNaN(d))return;cal.d=modus==='monat'?new Date(d.getFullYear(),d.getMonth(),1):d;cal.m=modus;cal.sel=modus==='monat'?'':datum;cal.form=false;render();scrollTo(0,0)};
 window.SP.reloadFromStorage=async()=>{await ready;await laden();render()};
 (async()=>{try{await laden();render();if(!art())menu('Willkommen! Wähle zuerst deine Einrichtung.')}finally{readyResolve()}})();
