@@ -68,7 +68,7 @@ function fachNotenHtml(f){
   return `<section class="fach-card" aria-labelledby="fach-grade-heading"><h3 id="fach-grade-heading">Prüfungsergebnis</h3><p class="fach-muted">Österreichische Hochschulnotenskala · 1–4 bestanden, 5 nicht bestanden.</p>${result}<form id="nof" class="fach-note-form"><input type="hidden" name="fach_id" value="${esc(f.id)}"><label>Note<select name="note"><option value=""${grade?'':' selected'}>Note wählen</option>${custom}${options}</select></label><label>Versuch<input type="number" name="versuch" min="1" max="9" value="${attempt}"></label><button type="submit">Speichern</button></form></section>`;
 }
 function fachDetailHtml(x,uni,sn){
-  const f=x.fach,all=C.events(db).filter(e=>e.fach_id===f.id),filter=cal.fachFilter||'Alle';
+  const f=x.fach,all=C.events(db).filter(e=>e.fach_id===f.id&&!e.gehoert_zu),filter=cal.fachFilter||'Alle';
   const kinds=['Alle','Termine','Aufgaben','Abgaben','Prüfungen'],shown=all.filter(e=>filter==='Alle'||fachKategorie(e)===filter);
   const buttons=kinds.map(k=>`<button type="button" data-fach-filter="${k}" class="${filter===k?'a':''}" aria-pressed="${filter===k}">${k}</button>`).join('');
   const rows=shown.slice().sort((a,b)=>C.ende(a)-C.ende(b)).map(e=>{

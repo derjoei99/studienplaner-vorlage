@@ -11,23 +11,31 @@ function fd(s){return s?String(s).split('-').reverse().join('.'):''}
 function finden(d,id){id=String(id);
   if(id.charAt(0)==='E'){var x=(d.erledigung||[]).filter(function(y){return'E'+y.id===id})[0];if(x)return x}
   return(d.ereignis||[]).filter(function(e){return e.id===id})[0]||null}
-function zahl(x){var l=Array.isArray(x.schritte)?x.schritte:[];return l.filter(function(s){return s.erledigt}).length+'/'+l.length}
-function block(x,id){var l=Array.isArray(x.schritte)?x.schritte:[];
+var D=null;
+// Zugeordnete Aufgaben (Feld gehoert_zu an der Erledigung) zaehlen als ToDos des Eintrags.
+function kinder(id){return D?(D.erledigung||[]).filter(function(y){return y.gehoert_zu===id}):[]}
+function zahl(x,id){var l=Array.isArray(x.schritte)?x.schritte:[],k=kinder(id);return(l.filter(function(s){return s.erledigt}).length+k.filter(function(y){return y.status_eingabe==='erledigt'}).length)+'/'+(l.length+k.length)}
+function wahl(id){if(!D)return'';var frei=(D.erledigung||[]).filter(function(y){return!y.gehoert_zu&&'E'+y.id!==id&&!kinder('E'+y.id).length});if(!frei.length)return'';
+  return'<select class="todo-zu" data-kind-add="'+esc(id)+'" aria-label="Aufgabe als ToDo zuordnen"><option value="">+ Aufgabe als ToDo zuordnen</option>'+frei.map(function(y){return'<option value="'+esc(y.id)+'">'+esc(y.titel)+(y.erledigen_bis?' ('+fd(y.erledigen_bis)+')':'')+'</option>'}).join('')+'</select>'}
+function block(x,id){var l=Array.isArray(x.schritte)?x.schritte:[],k=kinder(id);
   return'<div class="schritte" data-sid="'+esc(id)+'">'
-   +(l.length?'<ul>'+l.map(function(s){return'<li><label><input type="checkbox" data-schritt-ok="'+esc(s.id)+'"'+(s.erledigt?' checked':'')+'> <span'+(s.erledigt?' class="ok"':'')+'>'+esc(s.titel)+'</span>'+(s.bis?' <small>bis '+fd(s.bis)+'</small>':'')+'</label><button type="button" data-schritt-del="'+esc(s.id)+'" aria-label="ToDo '+esc(s.titel)+' l\u00f6schen">\u2715</button></li>'}).join('')+'</ul>':'<p class="schritte-leer">Noch keine ToDos.</p>')
+   +(l.length?'<ul>'+l.map(function(s){return'<li><label><input type="checkbox" data-schritt-ok="'+esc(s.id)+'"'+(s.erledigt?' checked':'')+'> <span'+(s.erledigt?' class="ok"':'')+'>'+esc(s.titel)+'</span>'+(s.bis?' <small>bis '+fd(s.bis)+'</small>':'')+'</label><button type="button" data-schritt-del="'+esc(s.id)+'" aria-label="ToDo '+esc(s.titel)+' l\u00f6schen">\u2715</button></li>'}).join('')+'</ul>':'')
+   +(k.length?'<ul class="todo-kinder">'+k.map(function(y){var ok=y.status_eingabe==='erledigt';return'<li><label><input type="checkbox" data-kind-ok="'+esc(y.id)+'"'+(ok?' checked':'')+'> <span'+(ok?' class="ok"':'')+'>'+esc(y.titel)+'</span> <small>Aufgabe'+(y.erledigen_bis?' bis '+fd(y.erledigen_bis):'')+'</small></label><button type="button" data-kind-los="'+esc(y.id)+'" aria-label="Zuordnung von '+esc(y.titel)+' l\u00f6sen">\u21a9</button></li>'}).join('')+'</ul>':'')
+   +(!l.length&&!k.length?'<p class="schritte-leer">Noch keine ToDos.</p>':'')
+   +wahl(id)
    +'<form class="schritt-neu"><input name="titel" placeholder="Neues ToDo" required autocomplete="off"><input type="date" name="bis" aria-label="Bis (optional)"><button aria-label="ToDo hinzuf\u00fcgen">+</button></form></div>'}
 var offen={},offenT={};
 function aufTermine(){var k=window.SP&&SP.SEITEN&&SP.SEITEN[SP.seite];return!!k&&k[0]==='termine'}
 // Hierarchie: Fach -> Aufgabe (jeder Eintrag des Fachs) -> eigene ToDos.
-function einbauen(){var m=document.querySelector('main'),d;if(!m)return;
+function einbauen(){var m=document.querySelector('main'),d;if(!m)return;D=load();
   var a=m.querySelectorAll('article.fach-entry[data-eid]');
   if(a.length&&(d=load()))a.forEach(function(r){if(r.querySelector('.todo-box'))return;var id=r.getAttribute('data-eid'),x=finden(d,id);if(!x)return;
-    r.insertAdjacentHTML('beforeend','<details class="todo-box" data-sopen="'+esc(id)+'"'+(offen[id]?' open':'')+'><summary>ToDos '+zahl(x)+'</summary>'+block(x,id)+'</details>')});
+    r.insertAdjacentHTML('beforeend','<details class="todo-box" data-sopen="'+esc(id)+'"'+(offen[id]?' open':'')+'><summary>ToDos '+zahl(x,id)+'</summary>'+block(x,id)+'</details>')});
   // Jede Terminliste (Heute, Alle Termine, Erledigungen, Fristen, Kalender): Knopf "ToDos x/y" in der Statusspalte, darunter aufklappbare Zeile.
   m.querySelectorAll('tr.schritte-tr').forEach(function(t){var p=t.previousElementSibling,id=t.getAttribute('data-for');if(!p||p.getAttribute('data-eid')!==id||!offenT[id])t.remove()});
   var rs=m.querySelectorAll('tr[data-eid]');if(!rs.length)return;d=d||load();if(!d)return;
   rs.forEach(function(r){var id=r.getAttribute('data-eid'),x=finden(d,id);if(!x)return;
-    var sc=r.querySelector('.status-cell')||r.lastElementChild;if(sc&&!sc.querySelector('[data-todo-tog]'))sc.insertAdjacentHTML('beforeend','<button type="button" class="todo-tog" data-todo-tog="'+esc(id)+'" aria-expanded="'+!!offenT[id]+'">ToDos '+zahl(x)+'</button>');
+    var sc=r.querySelector('.status-cell')||r.lastElementChild;if(sc&&!sc.querySelector('[data-todo-tog]'))sc.insertAdjacentHTML('beforeend','<button type="button" class="todo-tog" data-todo-tog="'+esc(id)+'" aria-expanded="'+!!offenT[id]+'">ToDos '+zahl(x,id)+'</button>');
     var nx=r.nextElementSibling;if(!offenT[id]||(nx&&nx.classList.contains('schritte-tr')))return;
     r.insertAdjacentHTML('afterend','<tr class="schritte-tr" data-for="'+esc(id)+'"><td data-excel-readonly colspan="'+r.children.length+'">'+block(x,id)+'</td></tr>')})}
 document.addEventListener('click',function(e){var b=e.target.closest&&e.target.closest('[data-todo-tog]');if(!b)return;e.preventDefault();e.stopPropagation();
@@ -42,9 +50,15 @@ document.addEventListener('change',function(e){var c=e.target;if(!c||!c.hasAttri
 document.addEventListener('click',function(e){var c=e.target.closest&&e.target.closest('[data-schritt-del]');if(!c)return;e.preventDefault();e.stopPropagation();
   var b=c.closest('.schritte'),sid=c.getAttribute('data-schritt-del');
   aendern(b.getAttribute('data-sid'),function(l){var i=l.findIndex(function(s){return s.id===sid});if(i>=0)l.splice(i,1)})},true);
+function kindAendern(cid,fn){var d=load();if(!d)return;var y=(d.erledigung||[]).filter(function(z){return z.id===cid})[0];if(!y)return;if(y.gehoert_zu)offen[y.gehoert_zu]=true;fn(y,d);if(y.gehoert_zu)offen[y.gehoert_zu]=true;L.setItem(key(),JSON.stringify(d));if(window.SP&&SP.reloadFromStorage)SP.reloadFromStorage()}
+document.addEventListener('change',function(e){var c=e.target;if(!c||!c.hasAttribute)return;
+  if(c.hasAttribute('data-kind-ok')){e.stopPropagation();var v=c.checked;kindAendern(c.getAttribute('data-kind-ok'),function(y){y.status_eingabe=v?'erledigt':'offen'})}
+  else if(c.hasAttribute('data-kind-add')&&c.value){e.stopPropagation();var pid=c.getAttribute('data-kind-add');kindAendern(c.value,function(y,d){var p=finden(d,pid);if(!y.fach_id&&p&&p.fach_id)y.fach_id=p.fach_id;y.gehoert_zu=pid})}},true);
+document.addEventListener('click',function(e){var c=e.target.closest&&e.target.closest('[data-kind-los]');if(!c)return;e.preventDefault();e.stopPropagation();
+  kindAendern(c.getAttribute('data-kind-los'),function(y){delete y.gehoert_zu})},true);
 document.addEventListener('submit',function(e){var f=e.target;if(!f||!f.classList||!f.classList.contains('schritt-neu'))return;e.preventDefault();e.stopPropagation();
   var b=f.closest('.schritte'),t=String(f.titel.value||'').trim(),bis=String(f.bis.value||'');if(!t)return;
   aendern(b.getAttribute('data-sid'),function(l){l.push({id:'S'+Date.now(),titel:t,bis:bis,erledigt:false})})},true);
-document.head.insertAdjacentHTML('beforeend','<style>.todo-box{margin-top:8px;border-top:1px dashed var(--accbd,#a9d08e);padding-top:4px}.todo-box summary{cursor:pointer;min-height:36px;display:flex;align-items:center;font-size:.9rem;font-weight:600;color:var(--acc,#217346)}.schritte{padding-top:4px}.schritte-leer{font-size:.85rem;opacity:.7;margin:4px 0}.todo-tog{min-height:32px;padding:0 10px;margin-left:6px;font-size:.8rem;border-radius:16px}.schritte ul{list-style:none;margin:4px 0;padding:0}.schritte li{display:flex;align-items:center;gap:6px;min-height:36px}.schritte li label{flex:1}.schritte li input{width:20px;height:20px;min-height:0;vertical-align:middle}.schritte li .ok{text-decoration:line-through;opacity:.6}.schritte li button{min-height:32px;padding:0 10px}.schritt-neu{display:flex;gap:6px;flex-wrap:wrap}.schritt-neu input[name=titel]{flex:1 1 140px;min-height:36px}.schritt-neu input[type=date]{min-height:36px}.schritt-neu button{min-height:36px;min-width:44px}</style>');
+document.head.insertAdjacentHTML('beforeend','<style>.todo-box{margin-top:8px;border-top:1px dashed var(--accbd,#a9d08e);padding-top:4px}.todo-box summary{cursor:pointer;min-height:36px;display:flex;align-items:center;font-size:.9rem;font-weight:600;color:var(--acc,#217346)}.schritte{padding-top:4px}.schritte-leer{font-size:.85rem;opacity:.7;margin:4px 0}.todo-tog{min-height:32px;padding:0 10px;margin-left:6px;font-size:.8rem;border-radius:16px}.schritte ul{list-style:none;margin:4px 0;padding:0}.schritte li{display:flex;align-items:center;gap:6px;min-height:36px}.schritte li label{flex:1}.schritte li input{width:20px;height:20px;min-height:0;vertical-align:middle}.schritte li .ok{text-decoration:line-through;opacity:.6}.schritte li button{min-height:32px;padding:0 10px}.todo-zu{margin:4px 0;min-height:36px;max-width:100%}.schritt-neu{display:flex;gap:6px;flex-wrap:wrap}.schritt-neu input[name=titel]{flex:1 1 140px;min-height:36px}.schritt-neu input[type=date]{min-height:36px}.schritt-neu button{min-height:36px;min-width:44px}</style>');
 var n=0,iv=setInterval(function(){var m=document.querySelector('main');if(m){clearInterval(iv);new MutationObserver(einbauen).observe(m,{childList:true,subtree:true});einbauen()}else if(++n>100)clearInterval(iv)},100);
 })();
