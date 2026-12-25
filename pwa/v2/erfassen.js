@@ -34,8 +34,10 @@ async function start(){
   for(var i=0;i<100&&!(window.SP&&SP.SEITEN&&SP.P);i++)await new Promise(function(r){setTimeout(r,100)});
   if(!(window.SP&&SP.SEITEN&&SP.P))return;
   await SP.ready;
-  if(SP.SEITEN.some(function(s){return s[0]==='erfassen'}))return;
-  SP.P.erfassen=seite;SP.SEITEN.splice(1,0,['erfassen','Erfassen','\u270d\ufe0f']);
-  SP.render()}
+  if(SP._erf)return;SP._erf=1;
+  function einhaengen(){SP.P.erfassen=seite;if(SP.SEITEN.some(function(s){return s[0]==='erfassen'}))return;
+    var i=SP.SEITEN.findIndex(function(s){return s[0]==='home'});SP.SEITEN.splice(i>=0?i+1:1,0,['erfassen','Erfassen','\u270d\ufe0f'])}
+  var alt=SP.vorRender;SP.vorRender=function(){if(alt)alt.apply(this,arguments);einhaengen()};
+  einhaengen();SP.render()}
 start();
 })();
