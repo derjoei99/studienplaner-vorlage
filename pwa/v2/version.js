@@ -1,7 +1,7 @@
 // Versionsnummer unten links. Bei jeder Aenderung hier und in index.html (?v=n) hochzaehlen.
 // Rueckgaengig machen: die Zeile mit version.js in index.html entfernen.
 (function(){
-var VERSION='2.16',STAND='25.12.2026';
+var VERSION='2.17',STAND='25.12.2026';
 function zeigen(){if(document.getElementById('sp-version'))return;
   var s=document.createElement('div');s.id='sp-version';s.textContent='v'+VERSION+' \u00b7 '+STAND;s.setAttribute('aria-label','Version '+VERSION+', Stand '+STAND);
   document.body.appendChild(s)}
