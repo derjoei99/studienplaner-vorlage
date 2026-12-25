@@ -1,0 +1,47 @@
+{
+  "project_info": {
+    "project_number": "721499585659",
+    "project_id": "studienplaner-5d13d",
+    "storage_bucket": "studienplaner-5d13d.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:721499585659:android:82f32b65e2287defa936de",
+        "android_client_info": {
+          "package_name": "at.studienplaner.app"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "721499585659-qsv69ri0npoh0faa760phs97kjtn9m72.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "at.studienplaner.app",
+            "certificate_hash": "29313a594cb462b6de99c882da81165d8f929354"
+          }
+        },
+        {
+          "client_id": "721499585659-cfph10dp21af85gn6opishnd2oduqcn8.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDwZBDLJi2S4E68t5F3qr-6gEPARUd-vyw"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "721499585659-cfph10dp21af85gn6opishnd2oduqcn8.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

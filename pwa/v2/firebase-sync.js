@@ -1,7 +1,7 @@
 import { getApp, getApps, initializeApp } from 'https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js';
 import {
   GoogleAuthProvider, browserLocalPersistence, getAuth, getRedirectResult,
-  onAuthStateChanged, setPersistence, signInWithPopup, signInWithRedirect, signOut
+  onAuthStateChanged, setPersistence, signInWithCredential, signInWithPopup, signInWithRedirect, signOut
 } from 'https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js';
 import {
   doc, getDoc, getFirestore, onSnapshot, runTransaction, serverTimestamp
@@ -523,8 +523,28 @@ async function disconnectThisDevice() {
   renderPanel();
 }
 
+// In der Android-App (Capacitor) sperrt Google die Anmeldung in der WebView.
+// Dort meldet das native Plugin an und gibt nur das ID-Token an Firebase im Web weiter.
+function nativeAuth() {
+  const cap = window.Capacitor;
+  return cap && cap.isNativePlatform && cap.isNativePlatform() && cap.Plugins && cap.Plugins.FirebaseAuthentication || null;
+}
+
 async function signIn() {
   if (!auth) return;
+  const nat = nativeAuth();
+  if (nat) {
+    try {
+      const result = await nat.signInWithGoogle({ skipNativeAuth: true });
+      const idToken = result && result.credential && result.credential.idToken;
+      if (!idToken) throw new Error('Keine Anmeldung erhalten.');
+      await signInWithCredential(auth, GoogleAuthProvider.credential(idToken));
+    } catch (error) {
+      setMessage(readableError(error), true);
+      renderPanel();
+    }
+    return;
+  }
   const provider = new GoogleAuthProvider();
   provider.setCustomParameters({ prompt: 'select_account' });
   try {
@@ -543,7 +563,7 @@ async function handlePanelClick(event) {
   const target = event.target.closest('button');
   if (!target) return;
   if (target.id === 'fb-login') await signIn();
-  else if (target.id === 'fb-signout') await signOut(auth).catch(error => setMessage(readableError(error), true));
+  else if (target.id === 'fb-signout') { const nat = nativeAuth(); if (nat) await nat.signOut().catch(() => {}); await signOut(auth).catch(error => setMessage(readableError(error), true)); }
   else if (target.id === 'fb-start-cloud') await connectUsingCloud();
   else if (target.id === 'fb-start-local') await connectUsingLocal();
   else if (target.id === 'fb-conflict-cloud') await resolveConflict(true);
