@@ -23,9 +23,9 @@ function einbauen(){var m=document.querySelector('main'),d;if(!m)return;
   var a=m.querySelectorAll('article.fach-entry[data-eid]');
   if(a.length&&(d=load()))a.forEach(function(r){if(r.querySelector('.todo-box'))return;var id=r.getAttribute('data-eid'),x=finden(d,id);if(!x)return;
     r.insertAdjacentHTML('beforeend','<details class="todo-box" data-sopen="'+esc(id)+'"'+(offen[id]?' open':'')+'><summary>ToDos '+zahl(x)+'</summary>'+block(x,id)+'</details>')});
-  // Alle Termine: Knopf "ToDos x/y" in der Statusspalte, darunter aufklappbare Zeile.
+  // Jede Terminliste (Heute, Alle Termine, Erledigungen, Fristen, Kalender): Knopf "ToDos x/y" in der Statusspalte, darunter aufklappbare Zeile.
   m.querySelectorAll('tr.schritte-tr').forEach(function(t){var p=t.previousElementSibling,id=t.getAttribute('data-for');if(!p||p.getAttribute('data-eid')!==id||!offenT[id])t.remove()});
-  if(!aufTermine())return;var rs=m.querySelectorAll('tr[data-eid]');if(!rs.length)return;d=d||load();if(!d)return;
+  var rs=m.querySelectorAll('tr[data-eid]');if(!rs.length)return;d=d||load();if(!d)return;
   rs.forEach(function(r){var id=r.getAttribute('data-eid'),x=finden(d,id);if(!x)return;
     var sc=r.querySelector('.status-cell')||r.lastElementChild;if(sc&&!sc.querySelector('[data-todo-tog]'))sc.insertAdjacentHTML('beforeend','<button type="button" class="todo-tog" data-todo-tog="'+esc(id)+'" aria-expanded="'+!!offenT[id]+'">ToDos '+zahl(x)+'</button>');
     var nx=r.nextElementSibling;if(!offenT[id]||(nx&&nx.classList.contains('schritte-tr')))return;
