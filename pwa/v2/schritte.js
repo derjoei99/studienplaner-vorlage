@@ -16,7 +16,7 @@ function block(x,id){var l=Array.isArray(x.schritte)?x.schritte:[];
   return'<div class="schritte" data-sid="'+esc(id)+'">'
    +(l.length?'<ul>'+l.map(function(s){return'<li><label><input type="checkbox" data-schritt-ok="'+esc(s.id)+'"'+(s.erledigt?' checked':'')+'> <span'+(s.erledigt?' class="ok"':'')+'>'+esc(s.titel)+'</span>'+(s.bis?' <small>bis '+fd(s.bis)+'</small>':'')+'</label><button type="button" data-schritt-del="'+esc(s.id)+'" aria-label="ToDo '+esc(s.titel)+' l\u00f6schen">\u2715</button></li>'}).join('')+'</ul>':'<p class="schritte-leer">Noch keine ToDos.</p>')
    +'<form class="schritt-neu"><input name="titel" placeholder="Neues ToDo" required autocomplete="off"><input type="date" name="bis" aria-label="Bis (optional)"><button aria-label="ToDo hinzuf\u00fcgen">+</button></form></div>'}
-var offen={};
+var offen={},offenT={};
 function aufTermine(){var k=window.SP&&SP.SEITEN&&SP.SEITEN[SP.seite];return!!k&&k[0]==='termine'}
 // Hierarchie: Fach -> Aufgabe (jeder Eintrag des Fachs) -> eigene ToDos.
 function einbauen(){var m=document.querySelector('main'),d;if(!m)return;
@@ -24,14 +24,14 @@ function einbauen(){var m=document.querySelector('main'),d;if(!m)return;
   if(a.length&&(d=load()))a.forEach(function(r){if(r.querySelector('.todo-box'))return;var id=r.getAttribute('data-eid'),x=finden(d,id);if(!x)return;
     r.insertAdjacentHTML('beforeend','<details class="todo-box" data-sopen="'+esc(id)+'"'+(offen[id]?' open':'')+'><summary>ToDos '+zahl(x)+'</summary>'+block(x,id)+'</details>')});
   // Alle Termine: Knopf "ToDos x/y" in der Statusspalte, darunter aufklappbare Zeile.
-  m.querySelectorAll('tr.schritte-tr').forEach(function(t){var p=t.previousElementSibling,id=t.getAttribute('data-for');if(!p||p.getAttribute('data-eid')!==id||!offen[id])t.remove()});
+  m.querySelectorAll('tr.schritte-tr').forEach(function(t){var p=t.previousElementSibling,id=t.getAttribute('data-for');if(!p||p.getAttribute('data-eid')!==id||!offenT[id])t.remove()});
   if(!aufTermine())return;var rs=m.querySelectorAll('tr[data-eid]');if(!rs.length)return;d=d||load();if(!d)return;
   rs.forEach(function(r){var id=r.getAttribute('data-eid'),x=finden(d,id);if(!x)return;
-    var sc=r.querySelector('.status-cell')||r.lastElementChild;if(sc&&!sc.querySelector('[data-todo-tog]'))sc.insertAdjacentHTML('beforeend','<button type="button" class="todo-tog" data-todo-tog="'+esc(id)+'" aria-expanded="'+!!offen[id]+'">ToDos '+zahl(x)+'</button>');
-    var nx=r.nextElementSibling;if(!offen[id]||(nx&&nx.classList.contains('schritte-tr')))return;
+    var sc=r.querySelector('.status-cell')||r.lastElementChild;if(sc&&!sc.querySelector('[data-todo-tog]'))sc.insertAdjacentHTML('beforeend','<button type="button" class="todo-tog" data-todo-tog="'+esc(id)+'" aria-expanded="'+!!offenT[id]+'">ToDos '+zahl(x)+'</button>');
+    var nx=r.nextElementSibling;if(!offenT[id]||(nx&&nx.classList.contains('schritte-tr')))return;
     r.insertAdjacentHTML('afterend','<tr class="schritte-tr" data-for="'+esc(id)+'"><td data-excel-readonly colspan="'+r.children.length+'">'+block(x,id)+'</td></tr>')})}
 document.addEventListener('click',function(e){var b=e.target.closest&&e.target.closest('[data-todo-tog]');if(!b)return;e.preventDefault();e.stopPropagation();
-  var id=b.getAttribute('data-todo-tog');offen[id]=!offen[id];b.setAttribute('aria-expanded',String(offen[id]));einbauen()},true);
+  var id=b.getAttribute('data-todo-tog');offenT[id]=!offenT[id];b.setAttribute('aria-expanded',String(offenT[id]));einbauen()},true);
 document.addEventListener('toggle',function(e){var t=e.target;if(t&&t.getAttribute&&t.hasAttribute('data-sopen'))offen[t.getAttribute('data-sopen')]=t.open},true);
 function aendern(id,fn){offen[id]=true;var d=load();if(!d)return;var x=finden(d,id);if(!x)return;
   x.schritte=Array.isArray(x.schritte)?x.schritte:[];fn(x.schritte,x);if(!x.schritte.length)delete x.schritte;
