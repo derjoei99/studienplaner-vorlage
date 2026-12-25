@@ -99,7 +99,7 @@ function editErledigung(e,id,db){
   if(fachId&&!fach.some(function(f){return String(f.id)===fachId}))fachOptions+='<option value="'+escHtml(fachId)+'" selected>Unbekannte Zuordnung ('+escHtml(fachId)+')</option>';
   fachOptions+=fach.map(function(f){var id=String(f.id);return '<option value="'+escHtml(id)+'"'+(id===fachId?' selected':'')+'>'+escHtml(f.name||id)+'</option>'}).join('');
   var listen=(db.einstellung&&db.einstellung.listen)||{},kategorien=listen.kategorie||['Abgabe','Prüfung','Lernen','Sonstiges'],bereiche=listen.bereich||['Hausaufgabe','Lektüre','Projekt','Prüfungsvorbereitung','Sonstiges'];
-  dialog.innerHTML='<form id="sp2-erl-form" data-id="'+escHtml(id)+'"><h2>Erledigung bearbeiten</h2><label>Titel<input name="titel" required value="'+escHtml(e.titel||'')+'"></label><div class="sp2-edit-dates"><label>Von<input type="date" name="datum" required value="'+escHtml(e.datum||e.erledigen_bis||'')+'"></label><label>Bis<input type="date" name="erledigen_bis" required value="'+escHtml(e.erledigen_bis||e.datum||'')+'"></label></div><label>Fach / Modul<select name="fach_id">'+fachOptions+'</select></label><label>Kategorie<select name="kategorie">'+listOptions(kategorien,e.kategorie,'Keine Kategorie')+'</select></label><label>Art / Bereich<select name="bereich">'+listOptions(bereiche,e.bereich,'Kein Bereich')+'</select></label><div class="sp2-edit-actions"><button type="button" data-erl-cancel>Abbrechen</button><button type="submit">Speichern</button></div></form>';
+  dialog.innerHTML='<form id="sp2-erl-form" data-id="'+escHtml(id)+'"><h2>Erledigung bearbeiten</h2><label>Titel<input name="titel" required value="'+escHtml(e.titel||'')+'"></label><div class="sp2-edit-dates"><label>Beginn (optional)<input type="date" name="datum" value="'+escHtml(e.datum&&e.datum!==e.erledigen_bis?e.datum:'')+'"></label><label>Frist<input type="date" name="erledigen_bis" required value="'+escHtml(e.erledigen_bis||e.datum||'')+'"></label></div><label>Fach / Modul<select name="fach_id">'+fachOptions+'</select></label><label>Kategorie<select name="kategorie">'+listOptions(kategorien,e.kategorie,'Keine Kategorie')+'</select></label><label>Art / Bereich<select name="bereich">'+listOptions(bereiche,e.bereich,'Kein Bereich')+'</select></label><div class="sp2-edit-actions"><button type="button" data-erl-cancel>Abbrechen</button><button type="submit">Speichern</button></div></form>';
   if(typeof dialog.showModal==='function')dialog.showModal();else dialog.setAttribute('open','');
 }
 document.addEventListener('click',function(ev){
@@ -117,7 +117,8 @@ document.addEventListener('click',function(ev){
     var t=prompt('Titel',e.titel||'');if(t===null||!t.trim())return;
     var d=prompt('Datum (JJJJ-MM-TT)',e.datum||'');
     if(d===null||!validDate(d)){alert('Bitte das Datum so eingeben: 2026-12-31');return}
-    e.titel=t.trim();e.datum=d;
+    var bg=null;if(['Abgabe','Pr\u00fcfung','M\u00fcndliche Pr\u00fcfung','Pr\u00e4sentation'].indexOf(e.art)>=0){bg=prompt('Beginn (optional, JJJJ-MM-TT, leer = kein Beginn)',e.beginn||'');if(bg===null)return;bg=bg.trim();if(bg&&(!validDate(bg)||bg>d)){alert('Der Beginn muss ein g\u00fcltiges Datum am oder vor dem Datum sein.');return}}
+    e.titel=t.trim();e.datum=d;if(bg!==null){if(bg&&bg<d)e.beginn=bg;else delete e.beginn}
   }
   localStorage.setItem(key(),JSON.stringify(db));
   try{sessionStorage.setItem('sp2-seite',String(window.SP?window.SP.seite:0))}catch(x){}
@@ -126,7 +127,7 @@ document.addEventListener('click',function(ev){
 document.addEventListener('submit',function(ev){
   var form=ev.target;if(form.id!=='sp2-erl-form')return;ev.preventDefault();
   var title=form.elements.titel.value.trim(),from=form.elements.datum.value,to=form.elements.erledigen_bis.value;
-  if(!title||!validDate(from)||!validDate(to)||to<from){alert('Bitte Titel und gültigen Zeitraum eingeben; Bis muss am oder nach Von liegen.');return}
+  if(!from)from=to;if(!title||!validDate(from)||!validDate(to)||to<from){alert('Bitte Titel und Frist eingeben; die Frist muss am oder nach dem Beginn liegen.');return}
   var db=dbl(),f=db&&finde(db,form.getAttribute('data-id'));if(!f||!f.erl){alert('Diese Erledigung wurde nicht gefunden.');return}
   var e=f.arr[f.i];e.titel=title;e.datum=from;e.erledigen_bis=to;e.fach_id=form.elements.fach_id.value||null;e.kategorie=form.elements.kategorie.value||'';e.bereich=form.elements.bereich.value||'';
   localStorage.setItem(key(),JSON.stringify(db));

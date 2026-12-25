@@ -18,14 +18,15 @@ function seite(){
   return'<h2>Erfassen</h2><form id="erf" style="display:grid;gap:8px"><input name="titel" placeholder="Aufgabe" required autocomplete="off">'
    +'<label>Kategorie<select name="kategorie">'+ko+'</select></label>'
    +'<label>Hinzuf\u00fcgen zu<select name="fach_id">'+fo+'</select></label>'
-   +'<label>Frist (optional)<input type="date" name="frist"></label>'
+   +'<label>Beginn (optional)<input type="date" name="beginn"></label>'
+   +'<label>Frist<input type="date" name="frist" required></label>'
    +'<button type="submit" style="min-height:48px;font-weight:700">Speichern</button></form>'
    +(m?'<p role="status"><b>'+esc(m)+'</b></p>':'')
    +(neu?'<h2>Zuletzt erfasst</h2><ul>'+neu+'</ul>':'')}
 document.addEventListener('submit',function(e){
   if(!e.target||e.target.id!=='erf')return;e.preventDefault();
   var d=load();if(!d)return;var f=new FormData(e.target),t=String(f.get('titel')||'').trim();if(!t)return;
-  var h=iso(new Date()),fr=String(f.get('frist')||'')||h;if(fr<h)fr=h;
+  var fr=String(f.get('frist')||''),bg=String(f.get('beginn')||'');if(!fr)return;if(bg&&bg>fr){msg='Der Beginn muss am oder vor der Frist liegen.';window.SP.render();return}var h=bg||fr;
   d.erledigung=d.erledigung||[];
   d.erledigung.push({id:'G'+Date.now(),datum:h,erledigen_bis:fr,von:'',bis:'',fach_id:f.get('fach_id')||null,kategorie:String(f.get('kategorie')||''),bereich:'',titel:t,status_eingabe:'offen'});
   L.setItem(key(),JSON.stringify(d));msg='Gespeichert: '+t;
