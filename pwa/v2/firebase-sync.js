@@ -548,12 +548,15 @@ async function signIn() {
   const provider = new GoogleAuthProvider();
   provider.setCustomParameters({ prompt: 'select_account' });
   try {
-    const mobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent)
-      || matchMedia('(pointer: coarse)').matches
-      || matchMedia('(display-mode: standalone)').matches;
-    if (mobile) await signInWithRedirect(auth, provider);
-    else await signInWithPopup(auth, provider);
+    // Auch am Handy zuerst das Anmeldefenster: Die Weiterleitung kommt in aktuellen Browsern
+    // nicht zurueck, weil github.io und firebaseapp.com verschiedene Adressen sind.
+    await signInWithPopup(auth, provider);
   } catch (error) {
+    const code = error && error.code;
+    if (code === 'auth/popup-blocked' || code === 'auth/operation-not-supported-in-this-environment') {
+      try { await signInWithRedirect(auth, provider); return; } catch (e) { error = e; }
+    }
+    if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') { renderPanel(); return; }
     setMessage(readableError(error), true);
     renderPanel();
   }
