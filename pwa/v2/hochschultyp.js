@@ -33,7 +33,9 @@ function sperre(){
 function einfuegen(){
   if(ov.dataset.mode!=='settings'||ov.querySelector('#ht-box'))return;
   var h=box();if(!h)return;
-  ov.insertAdjacentHTML('beforeend',h);sperre();
+  var p=prof(),h2=ov.querySelector('h2');
+  if(p&&!p.typ&&h2)h2.insertAdjacentHTML('afterend',h);else ov.insertAdjacentHTML('beforeend',h);
+  sperre();
 }
 function artenAnwenden(typ,anmeldung){
   var db;try{db=JSON.parse(L.getItem(key())||'null')}catch(e){db=null}
@@ -57,11 +59,13 @@ ov.addEventListener('click',function(e){
   var l=profile(),a=L.getItem('sp2-aktiv'),p=l.find(function(x){return x.id===a})||l[0];
   if(!p){m.textContent='Kein Profil gefunden.';return}
   p.hs=name;p.typ=typ;p.anmeldung=(typ==='privatuni'||typ==='privathochschule')?an:anmeldungStandard(typ);
-  L.setItem('sp2-profile',JSON.stringify(l));
+  L.setItem('sp2-profile',JSON.stringify(l));L.setItem('sp2-hs-gefragt-'+p.id,'1');
   var ok=artenAnwenden(typ,p.anmeldung);
   m.textContent=ok?'Gespeichert. Die Auswahl bei "Art" wurde angepasst.':'Hochschule gespeichert. Es sind noch keine Daten vorhanden, die Arten folgen sp\u00e4ter.';
   if(ok&&window.SP&&typeof SP.reloadFromStorage==='function')SP.reloadFromStorage();
 });
 new MutationObserver(function(){setTimeout(einfuegen,60)}).observe(ov,{childList:true});
 einfuegen();
+function ersteFrage(){var p=prof();if(!p||p.typ)return;var k='sp2-hs-gefragt-'+p.id;if(L.getItem(k))return;L.setItem(k,'1');var b=document.getElementById('mb');if(b)b.click()}
+var n=0,iv=setInterval(function(){if(window.SP&&window.SP.SEITEN&&window.SP.P){clearInterval(iv);setTimeout(ersteFrage,600)}else if(++n>60)clearInterval(iv)},200);
 })();
