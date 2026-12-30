@@ -15,10 +15,17 @@ var L={
 'Social Skills 2: Leadership Skills und Konfliktmanagement':'social','Praxis Insights II: Unternehmensprojekt':'social','Forschungsseminar':'wiss','Masterarbeitsseminar':'wiss',
 'Konsument*innenorientiertes Innovationsmanagement':'marketing','Multisensorisches Marketing':'marketing','Kommunikations- und Medienpsychologie':'psych','Ethische Aspekte des Marktumfeldes':'psych','Defensio der Masterarbeit':'wiss','Masterarbeit':'wiss'};
 function n(s){return String(s).replace(/\u203a/g,'').replace(/\s+/g,' ').trim().toLowerCase()}
-var MAP={};Object.keys(L).forEach(function(k){MAP[n(k)]=M[L[k]]});
-// Eigene Farben 1. Semester (gehen vor den Modulfarben). Kurz- und Langnamen.
-var S1={'Marketing & Management':'#2F5597','Digital Marketing & Data Visualisation':'#7030A0','Markt- und Konsument*innenforschung':'#BF8F00','Markt- und Konsumentinnenforschung':'#BF8F00','Quantitative Methoden':'#2E75B6','Methoden der quantitativen Markt- und Konsument*innenforschung':'#2E75B6','Qualitative Methoden':'#833C0B','Methoden der qualitativen Markt- und Konsument*innenforschung':'#833C0B','Current Issues and Trends':'#375623','Consumer Psychology':'#7B7B7B','Consumer Psychology & Consumer Behaviour':'#7B7B7B','Neuropsychologie':'#C55A11','Social Skills 1':'#C00000','Social Skills 1: Gespr\u00e4chsf\u00fchrung und Moderation':'#C00000','Research Skills':'#008080'};
-Object.keys(S1).forEach(function(k){MAP[n(k)]=S1[k]});
+// Kurznamen gehoeren zum selben Fach wie der Langname.
+var A={'Markt- und Konsumentinnenforschung':'Markt- und Konsument*innenforschung','Quantitative Methoden':'Methoden der quantitativen Markt- und Konsument*innenforschung','Qualitative Methoden':'Methoden der qualitativen Markt- und Konsument*innenforschung','Consumer Psychology':'Consumer Psychology & Consumer Behaviour','Social Skills 1':'Social Skills 1: Gespr\u00e4chsf\u00fchrung und Moderation'};
+// Jedes Fach bekommt eine eigene Abwandlung seiner Modulfarbe (Helligkeit und leicht der Farbton).
+function hsl(h){var r=parseInt(h.substr(1,2),16)/255,g=parseInt(h.substr(3,2),16)/255,b=parseInt(h.substr(5,2),16)/255,x=Math.max(r,g,b),y=Math.min(r,g,b),l=(x+y)/2,d=x-y,H=0,S=0;if(d){S=d/(1-Math.abs(2*l-1));H=x===r?((g-b)/d)%6:x===g?(b-r)/d+2:(r-g)/d+4;H*=60;if(H<0)H+=360}return[H,S,l]}
+function hex(H,S,l){var c=(1-Math.abs(2*l-1))*S,X=c*(1-Math.abs((H/60)%2-1)),m=l-c/2,v=H<60?[c,X,0]:H<120?[X,c,0]:H<180?[0,c,X]:H<240?[0,X,c]:H<300?[X,0,c]:[c,0,X];return'#'+v.map(function(z){return Math.round((z+m)*255).toString(16).padStart(2,'0')}).join('').toUpperCase()}
+function abwandlung(basis,i,anz){var q=hsl(basis),t=anz>1?i/(anz-1):.5,S=Math.min(1,Math.max(q[1],.45)+.15);return hex((q[0]+(t-.5)*24+360)%360,S,.38+t*.42)}
+var MAP={},F={},G={};Object.keys(L).forEach(function(k){(G[L[k]]=G[L[k]]||[]).push(k)});
+Object.keys(G).forEach(function(m){G[m].forEach(function(k,i){F[k]=abwandlung(M[m],i,G[m].length);MAP[n(k)]=F[k]})});
+Object.keys(A).forEach(function(k){MAP[n(k)]=F[A[k]]});
+var S1={};Object.keys(A).concat(['Marketing & Management','Digital Marketing & Data Visualisation','Markt- und Konsument*innenforschung','Methoden der quantitativen Markt- und Konsument*innenforschung','Methoden der qualitativen Markt- und Konsument*innenforschung','Current Issues and Trends','Consumer Psychology & Consumer Behaviour','Neuropsychologie','Social Skills 1: Gespr\u00e4chsf\u00fchrung und Moderation','Research Skills']).forEach(function(k){S1[k]=F[A[k]||k]});
+Object.keys(L).forEach(function(k){S1[k]=F[k]});
 // Schriftfarbe nach Helligkeit, damit es lesbar bleibt (dunkel -> weiss, hell -> schwarz).
 function schrift(h){var r=parseInt(h.substr(1,2),16)/255,g=parseInt(h.substr(3,2),16)/255,b=parseInt(h.substr(5,2),16)/255,f=function(c){return c<=.03928?c/12.92:Math.pow((c+.055)/1.055,2.4)},l=.2126*f(r)+.7152*f(g)+.0722*f(b);return(1.05/(l+.05))>=((l+.05)/.05)?'#fff':'#000'}
 var SEL='td,th,li,span,b,strong,a,p,h3,h4,option,div,summary,label,button.fach-open';
@@ -34,8 +41,8 @@ function faerben(){
 }
 new MutationObserver(function(){setTimeout(faerben,0)}).observe(main,{childList:true,subtree:true});
 faerben();
-// Einmalig: Farbe der Faecher aus dem 1. Semester auch in den Daten setzen (Fachspalte in Tabellen).
-try{var K='sp2-farben-s1-v1';if(!localStorage.getItem(K)){var pr=[],ak=localStorage.getItem('sp2-aktiv');try{pr=JSON.parse(localStorage.getItem('sp2-profile')||'[]')}catch(e){}var p0=pr.find(function(x){return x.id===ak})||pr[0],dk=!p0||p0.id==='p0'?'planer-db':'sp2-db-'+p0.id,db=JSON.parse(localStorage.getItem(dk)||'null');
+// Einmalig: Abwandlungen der Modulfarben auch in den Daten setzen (Fachspalte in Tabellen).
+try{var K='sp2-farben-modul-v2';if(!localStorage.getItem(K)){var pr=[],ak=localStorage.getItem('sp2-aktiv');try{pr=JSON.parse(localStorage.getItem('sp2-profile')||'[]')}catch(e){}var p0=pr.find(function(x){return x.id===ak})||pr[0],dk=!p0||p0.id==='p0'?'planer-db':'sp2-db-'+p0.id,db=JSON.parse(localStorage.getItem(dk)||'null');
   if(db&&Array.isArray(db.fach)){var geaendert=0,treffer=0;db.fach.forEach(function(f){var c=S1[f.name]||Object.keys(S1).filter(function(k){return n(k)===n(f.name)}).map(function(k){return S1[k]})[0];if(c)treffer++;if(c&&f.farbe!==c){f.farbe=c;geaendert++}});
     if(treffer)localStorage.setItem(K,'1');if(geaendert){localStorage.setItem(dk,JSON.stringify(db));if(window.SP&&SP.reloadFromStorage)SP.reloadFromStorage()}}}}catch(e){}
 })();
