@@ -20,8 +20,9 @@ function schritte(){
     {id:'termin',t:'Ersten Termin eintragen',ok:eigene&&n(db.ereignis)>0}
   ];
 }
+function bspAktiv(){var db=dbl();return!!(db&&db.meta&&db.meta.beispiel)}
 function html(s){
-  var fertig=s.filter(function(x){return x.ok}).length,h='<section id="es" class="neu" style="border:2px solid #217346;border-radius:10px;padding:10px 12px;margin:8px 0"><h2>Ersteinrichtung</h2><p><b>'+fertig+' von '+s.length+'</b> Schritten erledigt.</p><ol style="padding-left:0;list-style:none;margin:0">';
+  var fertig=s.filter(function(x){return x.ok}).length,h='<section id="es" class="neu" style="border:2px solid #217346;border-radius:10px;padding:10px 12px;margin:8px 0"><h2>Ersteinrichtung</h2><p><b>'+fertig+' von '+s.length+'</b> Schritten erledigt.</p>'+(bspAktiv()?'<p>Du siehst gerade Beispieldaten. Sie z\u00e4hlen nicht als erledigt, bis du eigene Daten l\u00e4dst oder leer startest.</p>':'')+'<ol style="padding-left:0;list-style:none;margin:0">';
   s.forEach(function(x){
     var a='';
     if(!x.ok){
