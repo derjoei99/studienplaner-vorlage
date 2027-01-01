@@ -65,7 +65,7 @@ function seitenHtml(id){
   const inh=t.blocks.map(b=>`<section class="blk${ed?' ed':''}" data-bid="${esc(b.id)}">${ed?`<div class="bk"><span class="bh" aria-label="Zum Verschieben ziehen" role="button">☰</span><b>${esc(lab(b.typ))}</b><button data-bdel="${esc(b.id)}" data-tid="${esc(id)}" aria-label="Baustein entfernen">✕</button></div>`:''}${baustein(b,t)}</section>`).join('');
   return kopf+pal+(inh||'<p>Noch leer. Tippe auf „Bearbeiten“ und füge Bausteine hinzu.</p>');
 }
-const FR=['Abgabe','Pr\u00fcfung','M\u00fcndliche Pr\u00fcfung','Pr\u00e4sentation'];
+const FR=['Abgabe','Haus\u00fcbung','Projektarbeit','Seminararbeit','Abschlussarbeit','Online-Test','LV-Anmeldung','Pr\u00fcfungsanmeldung'];
 function homeHtml(){
   let db=null;
   try{db=JSON.parse(localStorage.getItem(SP.prof().id==='p0'?'planer-db':'sp2-db-'+SP.prof().id)||'null')}catch(e){}
@@ -76,8 +76,8 @@ function homeHtml(){
     const evs=C.events(db),n=C.naechster(evs,jetzt);
     const heute=evs.filter(e=>e.datum===t&&e.art!=='Planung').length;
     const offen=evs.filter(e=>e.art==='Planung'&&e.status_eingabe!=='erledigt').length;
-    const fr=evs.filter(e=>FR.includes(e.art)&&!['erledigt','abgesagt'].includes(e.status_eingabe)&&e.datum>=t).slice(0,3);
-    info=`<div class="hs"><div><b>${heute}</b><span>Termine heute</span></div><div><b>${offen}</b><span>offene Aufgaben</span></div></div><p>N\u00e4chster Termin: ${n?esc(n.datum)+' '+esc(n.von)+' '+esc(n.titel):'keiner'}</p>${fr.length?'<h2>N\u00e4chste Fristen</h2><ul>'+fr.map(e=>'<li>'+esc(e.datum)+': '+esc(e.titel)+'</li>').join('')+'</ul>':''}`;
+    const fr=evs.filter(e=>(FR.includes(e.art)||(e.art==='Planung'&&e.frist))&&!['erledigt','abgesagt'].includes(e.status_eingabe)&&(e.frist||e.datum)>=t).sort((a,b)=>String(a.frist||a.datum).localeCompare(String(b.frist||b.datum))).slice(0,3);
+    info=`<div class="hs"><div><b>${heute}</b><span>Termine heute</span></div><div><b>${offen}</b><span>offene Aufgaben</span></div></div><p>N\u00e4chster Termin: ${n?esc(n.datum)+' '+esc(n.von)+' '+esc(n.titel):'keiner'}</p>${fr.length?'<h2>N\u00e4chste Fristen</h2><ul>'+fr.map(e=>'<li>'+esc(String(e.frist||e.datum).split('-').reverse().join('.'))+': '+esc(e.titel)+(e.art==='Planung'?'':' ('+esc(e.art)+')')+'</li>').join('')+'</ul>':''}`;
   }
   const kach=SP.SEITEN.map((s,i)=>s[0]==='home'?'':`<button class="hk" data-g="${i}"><span>${s[2]||''}</span>${esc(s[1]||'Fortschritt')}</button>`).join('');
   return `<h2>\ud83c\udfe0 ${esc(new Intl.DateTimeFormat('de-AT',{dateStyle:'full'}).format(jetzt))}</h2>${info}<h2>Bereiche</h2><div class="hg">${kach}<button class="hk" data-newtab="1"><span>+</span>Neuer Tab</button></div>`;
