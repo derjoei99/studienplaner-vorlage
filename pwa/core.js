@@ -71,8 +71,11 @@ export function fachStatusVerteilung(evs,jetzt,s){
 export function fortschritt(db,evs,jetzt,s){
   return db.fach.slice().sort((a,b)=>a.reihenfolge-b.reihenfolge).map(f=>{
     const mine=evs.filter(e=>e.fach_id===f.id&&!e.gehoert_zu);
-    const alle=mine.length>0&&mine.every(e=>['erledigt','abgesagt'].includes(e.status_eingabe));
-    const letzte=mine.reduce((m,e)=>Math.max(m,ende(e).getTime()),0);
+    // Geloeschte erledigte Eintraege sollen nicht zaehlen: Ein Fach ohne offene Eintraege gilt nach Semesterende als erledigt,
+    // auch wenn gar keine Eintraege mehr da sind. Ohne Semesterende braucht es weiterhin mindestens einen Eintrag.
+    const sem=(db.semester||[]).find(x=>x.id===f.semester_id),semEnde=sem&&sem.ende?parse(sem.ende,'23:59').getTime():0;
+    const alle=(mine.length>0||semEnde>0)&&mine.every(e=>['erledigt','abgesagt'].includes(e.status_eingabe));
+    const letzte=Math.max(semEnde,mine.reduce((m,e)=>Math.max(m,ende(e).getTime()),0));
     const n=db.note.filter(x=>x.fach_id===f.id).sort((a,b)=>b.versuch-a.versuch)[0];
     const bestanden=n&&n.note!==''&&n.note!=='5';
     const auto=bestanden||(alle&&jetzt.getTime()>letzte+s.wochen_bis_fach_erledigt*7*864e5);
