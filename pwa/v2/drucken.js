@@ -68,7 +68,7 @@ function drucken(){
 }
 function fertig(x,zv,zb,ans){
   var z={von:zv,bis:zb};if(z.bis<z.von){var t=z.von;z.von=z.bis;z.bis=t}
-  var t=tab(),html='<div id="druck-aus"><h1>'+esc(t&&(t[1]||t[0])||'Studienplaner')+'</h1>'+x.reihe.filter(function(id){return x.an[id]}).map(function(id){return id==='ansicht'?'<section class="db-b">'+ans+'</section>':block(id,z)}).join('')+'</div>';
+  var t=tab(),html='<div id="druck-aus">'+(x.an.ansicht&&ans?'':'<h1>'+esc(t&&(t[1]||t[0])||'Studienplaner')+'</h1>')+x.reihe.filter(function(id){return x.an[id]}).map(function(id){return id==='ansicht'?'<section class="db-b">'+ans+'</section>':block(id,z)}).join('')+'</div>';
   document.body.insertAdjacentHTML('beforeend',html+'<style id="druck-seite">@page{size:A4 '+(x.quer?'landscape':'portrait')+';margin:12mm}</style>');
   document.body.classList.add('druck');
   function weg(){document.body.classList.remove('druck');['druck-aus','druck-seite'].forEach(function(i){var e=document.getElementById(i);if(e)e.remove()});window.removeEventListener('afterprint',weg)}
