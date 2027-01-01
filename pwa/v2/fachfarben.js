@@ -52,7 +52,7 @@ function optionen(){
   (db.fach||[]).forEach(function(f){fach[f.id]=f});
   (db.ereignis||[]).concat(db.erledigung||[]).forEach(function(e){eintrag[e.id]=e.fach_id});
   offen.forEach(function(el){
-    var f=fach[el.value]||fach[eintrag[el.value]];
+    var f=fach[el.value]||fach[eintrag[el.value]||eintrag[el.value.replace(/^E/,'')]];
     var c=MAP[n(el.textContent)]||(f&&(MAP[n(f.name)]||f.farbe));if(!/^#[0-9a-f]{6}$/i.test(c||''))return;
     el.setAttribute('data-fc','1');el.style.backgroundColor=c;el.style.color=schrift(c);
   });
