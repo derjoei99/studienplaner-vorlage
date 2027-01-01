@@ -27,7 +27,7 @@ function terminliste(){
 }
 function drucken(mitListe){
   var k=seite(),t=document.getElementById('druck-titel');if(t)t.remove();
-  main.insertAdjacentHTML('afterbegin','<h1 id="druck-titel">'+esc(k&&(k[1]||k[0])||'Studienplaner')+'</h1>');
+  if(!main.querySelector('h1,h2'))main.insertAdjacentHTML('afterbegin','<h1 id="druck-titel">'+esc(k&&(k[1]||k[0])||'Studienplaner')+'</h1>');
   if(mitListe)main.insertAdjacentHTML('beforeend',terminliste());
   document.body.classList.add('druck');
   function weg(){document.body.classList.remove('druck');['druck-titel','druck-liste'].forEach(function(i){var e=document.getElementById(i);if(e)e.remove()});window.removeEventListener('afterprint',weg)}
@@ -41,7 +41,7 @@ function leiste(){
 }
 document.addEventListener('click',function(e){var b=e.target.closest&&e.target.closest('[data-druck]');if(!b)return;e.preventDefault();drucken(b.getAttribute('data-druck')==='2')});
 document.head.insertAdjacentHTML('beforeend','<style>#druck-leiste{display:flex;gap:8px;flex-wrap:wrap;margin:16px 0}#druck-leiste button{min-height:40px;padding:4px 12px;border-radius:10px}#druck-titel{display:none}#druck-liste table{width:100%;border-collapse:collapse;margin-top:6px}#druck-liste th,#druck-liste td{border:1px solid #999;padding:4px 6px;text-align:left;font-size:11pt}.dl-dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:5px;vertical-align:middle}'
- +'@media print{body.druck header,body.druck footer,body.druck #insel,body.druck #ov,body.druck #sp-version,body.druck #druck-leiste,body.druck #es,body.druck .tnav button,body.druck #kal-n{display:none!important}body.druck #druck-titel{display:block;font-size:16pt;margin:0 0 8px}body.druck main{padding:0!important;margin:0!important;max-width:none!important}body.druck .scroll,body.druck .ag-w,body.druck .sheet-scroll{overflow:visible!important;max-height:none!important}body.druck *{-webkit-print-color-adjust:exact;print-color-adjust:exact}body.druck table{page-break-inside:auto}body.druck tr{page-break-inside:avoid}#druck-liste{page-break-before:auto;margin-top:14px}}</style>');
+ +'@media print{body.druck header,body.druck footer,body.druck #insel,body.druck #ov,body.druck #sp-version,body.druck #druck-leiste,body.druck #es,body.druck main button:not(.fach-open),body.druck main details,body.druck main input[type=checkbox],body.druck main form,body.druck main select,body.druck .kal-zeitfenster,body.druck .kal-hinweis{display:none!important}body.druck #druck-titel{display:block;font-size:16pt;margin:0 0 8px}body.druck main{padding:0!important;margin:0!important;max-width:none!important}body.druck .scroll,body.druck .ag-w,body.druck .sheet-scroll{overflow:visible!important;max-height:none!important}body.druck *{-webkit-print-color-adjust:exact;print-color-adjust:exact}body.druck table{page-break-inside:auto}body.druck tr{page-break-inside:avoid}#druck-liste{page-break-before:auto;margin-top:14px}}</style>');
 new MutationObserver(function(){setTimeout(leiste,0)}).observe(main,{childList:true});
 leiste();
 })();
