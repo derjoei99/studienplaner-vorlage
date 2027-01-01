@@ -102,3 +102,6 @@ select:has(option[data-fc]),select:has(option[data-fc])::picker(select){appearan
 select:has(option[data-fc])::picker(select){border:1px solid var(--bd,#bbb);border-radius:10px;background:var(--bg,#fff);padding:4px}
 select:has(option[data-fc]) option{padding:6px 10px;margin:2px 0;border-radius:6px}
 }
+
+/* Fach-Auswahl in Tabellen kompakt, damit sie nicht groesser als der Text der Zeile ist. */
+.scroll select.fach-zu{min-height:30px;height:30px;padding:2px 6px;font-size:.85rem;border-radius:7px;max-width:9em}
