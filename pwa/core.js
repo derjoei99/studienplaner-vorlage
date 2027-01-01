@@ -177,9 +177,10 @@ export function icsAbgleich(db,neu,quelle='ICS-Import'){
   const res={neu:[],aenderung:[],gleich:0,doppelt:0};
   const vorhanden=db.ereignis||[],uids=new Set(),fingerprints=new Set();
   for(const e of vorhanden){if(e.ext_uid)uids.add(String(e.ext_uid));fingerprints.add(eventKey(e))}
-  const feedUids=new Set(),feedKeys=new Set();
+  const feedUids=new Set(),feedKeys=new Set(),ign=new Set(db.abo_ignoriert||[]);
   for(const n of neu){
     const uid=String(n.ext_uid||''),key=eventKey(n);
+    if(ign.has(key)||(uid&&ign.has('uid:'+uid))){res.gleich++;continue}
     if((uid&&feedUids.has(uid))||feedKeys.has(key)){res.doppelt++;continue}
     if(uid)feedUids.add(uid);feedKeys.add(key);
     const exact=uid&&uidSetFind(vorhanden,uid);
