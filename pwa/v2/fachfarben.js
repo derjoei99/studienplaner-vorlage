@@ -41,9 +41,19 @@ function faerben(){
   });
 }
 // Fach-Dropdowns in Dialogen liegen ausserhalb von main.
+// Eintraege ohne Modul (z. B. Studiengangsleitung, COAF) und die Liste "Gehoert zu" bekommen die Farbe ihres Fachs.
+function daten(){
+  try{var pr=JSON.parse(localStorage.getItem('sp2-profile')||'[]'),ak=localStorage.getItem('sp2-aktiv'),p=pr.find(function(x){return x.id===ak})||pr[0];
+    return JSON.parse(localStorage.getItem(!p||p.id==='p0'?'planer-db':'sp2-db-'+p.id)||'null')}catch(e){return null}
+}
 function optionen(){
-  document.querySelectorAll('option:not([data-fc])').forEach(function(el){
-    var c=MAP[n(el.textContent)];if(!c)return;
+  var offen=document.querySelectorAll('option:not([data-fc])');if(!offen.length)return;
+  var db=daten()||{},fach={},eintrag={};
+  (db.fach||[]).forEach(function(f){fach[f.id]=f});
+  (db.ereignis||[]).concat(db.erledigung||[]).forEach(function(e){eintrag[e.id]=e.fach_id});
+  offen.forEach(function(el){
+    var f=fach[el.value]||fach[eintrag[el.value]];
+    var c=MAP[n(el.textContent)]||(f&&(MAP[n(f.name)]||f.farbe));if(!/^#[0-9a-f]{6}$/i.test(c||''))return;
     el.setAttribute('data-fc','1');el.style.backgroundColor=c;el.style.color=schrift(c);
   });
 }
