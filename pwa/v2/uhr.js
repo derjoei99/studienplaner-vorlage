@@ -37,10 +37,12 @@ function ausPunkt(e){
   malen();
 }
 var zieht=false,zuletzt=0;
-document.addEventListener('pointerdown',function(e){if(!st||!e.target.closest('#uh .uh-blatt'))return;e.preventDefault();zieht=true;ausPunkt(e)},true);
+document.addEventListener('pointerdown',function(e){if(!st||!e.target.closest('#uh .uh-blatt')||e.target.closest('.uh-z'))return;e.preventDefault();zieht=true;ausPunkt(e)},true);
 document.addEventListener('pointermove',function(e){if(zieht&&st)ausPunkt(e)},true);
 document.addEventListener('pointerup',function(){if(!zieht||!st)return;zieht=false;zuletzt=Date.now();if(st.teil==='h'){st.teil='m';malen()}},true);
 document.addEventListener('click',function(e){
+  var z=st&&e.target.closest&&e.target.closest('#uh [data-uh],#uh [data-um]');
+  if(z){e.preventDefault();if(z.hasAttribute('data-uh')){st.h=+z.getAttribute('data-uh');st.teil='m'}else st.m=+z.getAttribute('data-um');malen();return}
   var b=e.target.closest&&e.target.closest('[data-uh-btn],[data-uh-teil],[data-uh-x]');
   if(!b){if(st&&e.target.id==='uh-ov'&&Date.now()-zuletzt>400)zu();return}
   e.preventDefault();
