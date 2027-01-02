@@ -18,7 +18,15 @@ function umbauen(i){
   });
   t.addEventListener('change',function(){h.dispatchEvent(new Event('change',{bubbles:true}))});
   i.parentNode.insertBefore(t,i);i.parentNode.replaceChild(h,i);
+  // Aus dem Kalender waehlen statt tippen: unsichtbares Datumsfeld, das per Knopf den Kalender des Geraets oeffnet.
+  var w=document.createElement('span');w.className='dd-w';t.parentNode.insertBefore(w,t);w.appendChild(t);
+  var k=document.createElement('input');k.type='date';k.dataset.dd='1';k.tabIndex=-1;k.className='dd-pick';k.setAttribute('aria-hidden','true');
+  var b=document.createElement('button');b.type='button';b.className='dd-btn';b.textContent='\u{1F4C5}';b.setAttribute('aria-label','Datum im Kalender ausw\u00e4hlen');
+  w.appendChild(k);w.appendChild(b);
+  b.addEventListener('click',function(e){e.preventDefault();k.value=h.value||'';try{k.showPicker()}catch(x){k.focus();k.click()}});
+  k.addEventListener('change',function(){if(!k.value)return;t.value=toDe(k.value);h.value=k.value;t.setCustomValidity('');t.dispatchEvent(new Event('input',{bubbles:true}));t.dispatchEvent(new Event('change',{bubbles:true}))});
 }
+document.head.insertAdjacentHTML('beforeend','<style>.dd-w{position:relative;display:flex;gap:6px;align-items:center;width:100%}.dd-w>input[type=text]{flex:1;min-width:0}.dd-btn{flex:none;min-width:42px;min-height:42px;padding:0 8px;font-size:1.1rem;border-radius:10px}.dd-pick{position:absolute;right:0;bottom:0;width:42px;height:42px;opacity:0;pointer-events:none;border:0;padding:0}</style>');
 var ISO=/\b(\d{4})-(\d{2})-(\d{2})\b/g;
 function text(n){
   var p=n.parentNode;if(!p||/^(TEXTAREA|SCRIPT|STYLE|OPTION)$/.test(p.nodeName))return;

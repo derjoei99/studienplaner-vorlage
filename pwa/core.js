@@ -5,7 +5,14 @@ export const beginn=e=>parse(e.verschoben_auf&&e.status_eingabe==='verschoben'?e
 export const ende=e=>e.frist?parse(e.frist,'23:59'):e.bis?parse(e.bis_datum||e.datum,e.bis):parse(e.datum,'23:59');
 export function events(db){
   const abgeleitet=(db.erledigung||[]).map(x=>({...x,id:'E'+x.id,datum:x.datum||x.erledigen_bis,von:x.von||'',bis:x.bis||'',fach_id:x.fach_id,titel:x.titel,art:'Planung',status_eingabe:x.status_eingabe||'offen',verschoben_auf:'',quelle:x.quelle||'Erledigung',notiz:x.notiz||'',frist:x.erledigen_bis||''}));
-  return [...db.ereignis,...abgeleitet].sort((a,b)=>beginn(a)-beginn(b));
+  // Aufgaben am selben Tag: erst nach Fach, innerhalb des Fachs alphabetisch nach Titel.
+  const fn={};(db.fach||[]).forEach(f=>fn[f.id]=String(f.kurzname||f.name||''));
+  const aufg=x=>x.art==='Planung';
+  return [...db.ereignis,...abgeleitet].sort((a,b)=>{
+    if(aufg(a)&&aufg(b)){const d=String(a.datum||'').localeCompare(String(b.datum||''));if(d)return d;
+      const fa=fn[a.fach_id]||'\uffff',fb=fn[b.fach_id]||'\uffff',f=fa.localeCompare(fb,'de');if(f)return f;
+      return String(a.titel||'').localeCompare(String(b.titel||''),'de',{sensitivity:'base'})}
+    return beginn(a)-beginn(b)});
 }
 export function anzeigeStatus(e,jetzt,s){
   if(e.status_eingabe!=='offen')return e.status_eingabe;
