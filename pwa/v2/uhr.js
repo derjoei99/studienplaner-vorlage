@@ -36,13 +36,13 @@ function ausPunkt(e){
   else{st.m=Math.round(w/6)%60}
   malen();
 }
-var zieht=false;
+var zieht=false,zuletzt=0;
 document.addEventListener('pointerdown',function(e){if(!st||!e.target.closest('#uh .uh-blatt'))return;e.preventDefault();zieht=true;ausPunkt(e)},true);
 document.addEventListener('pointermove',function(e){if(zieht&&st)ausPunkt(e)},true);
-document.addEventListener('pointerup',function(){if(!zieht||!st)return;zieht=false;if(st.teil==='h'){st.teil='m';malen()}},true);
+document.addEventListener('pointerup',function(){if(!zieht||!st)return;zieht=false;zuletzt=Date.now();if(st.teil==='h'){st.teil='m';malen()}},true);
 document.addEventListener('click',function(e){
   var b=e.target.closest&&e.target.closest('[data-uh-btn],[data-uh-teil],[data-uh-x]');
-  if(!b){if(st&&e.target.id==='uh-ov')zu();return}
+  if(!b){if(st&&e.target.id==='uh-ov'&&Date.now()-zuletzt>400)zu();return}
   e.preventDefault();
   if(b.hasAttribute('data-uh-btn')){var inp=b.parentElement.querySelector('input[type=time]');if(inp)oeffnen(inp);return}
   if(!st)return;
@@ -53,7 +53,7 @@ document.addEventListener('keydown',function(e){if(st&&e.key==='Escape')zu()});
 function einbauen(r){(r.querySelectorAll?r:document).querySelectorAll('input[type=time]:not([data-uh])').forEach(function(i){
   i.dataset.uh='1';var w=document.createElement('span');w.className='uh-w';i.parentNode.insertBefore(w,i);w.appendChild(i);
   w.insertAdjacentHTML('beforeend','<button type="button" class="uh-btn" data-uh-btn="1" aria-label="Uhrzeit auf der Uhr w\u00e4hlen">\u{1F552}</button>')})}
-document.head.insertAdjacentHTML('beforeend','<style>.uh-w{display:flex;gap:6px;align-items:center;width:100%}.uh-w>input{flex:1;min-width:0}.uh-btn{flex:none;min-width:42px;min-height:42px;padding:0 8px;font-size:1.1rem;border-radius:10px}'
+document.head.insertAdjacentHTML('beforeend','<style>.uh-w{display:inline-flex;gap:6px;align-items:center;max-width:100%}.uh-w>input{flex:1;min-width:0}.uh-btn{flex:none;min-width:42px;min-height:42px;padding:0 8px;font-size:1.1rem;border-radius:10px}'
  +'#uh-ov{position:fixed;inset:0;z-index:1300;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;padding:12px}#uh{background:var(--bg,#fff);color:var(--ink,#1b1b1b);border-radius:16px;padding:14px;box-shadow:0 10px 30px rgba(0,0,0,.35);width:268px}'
  +'.uh-kopf{display:flex;justify-content:center;align-items:center;gap:4px;font-size:2rem;font-weight:700;margin-bottom:10px}.uh-kopf button{font-size:2rem;font-weight:700;min-height:52px;padding:0 10px;border:0;border-radius:10px;background:transparent;color:var(--ink,#1b1b1b)}.uh-kopf button.a{background:var(--accbg,#e2efda);color:var(--acc,#217346)}'
  +'.uh-blatt{position:relative;width:240px;height:240px;border-radius:50%;background:var(--bar,#f1f1f1);margin:0 auto;touch-action:none;user-select:none}.uh-z{position:absolute;transform:translate(-50%,-50%);width:36px;height:36px;min-height:0;padding:0;border:0;border-radius:50%;background:transparent;color:var(--ink,#1b1b1b);font-size:.95rem;z-index:2}.uh-z.in{width:30px;height:30px;font-size:.75rem;opacity:.8}.uh-z.a{background:var(--acc,#217346);color:var(--onacc,#fff);opacity:1}'

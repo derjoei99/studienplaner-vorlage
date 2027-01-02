@@ -26,7 +26,7 @@ function umbauen(i){
   b.addEventListener('click',function(e){e.preventDefault();k.value=h.value||'';try{k.showPicker()}catch(x){k.focus();k.click()}});
   k.addEventListener('change',function(){if(!k.value)return;t.value=toDe(k.value);h.value=k.value;t.setCustomValidity('');t.dispatchEvent(new Event('input',{bubbles:true}));t.dispatchEvent(new Event('change',{bubbles:true}))});
 }
-document.head.insertAdjacentHTML('beforeend','<style>.dd-w{position:relative;display:flex;gap:6px;align-items:center;width:100%}.dd-w>input[type=text]{flex:1;min-width:0}.dd-btn{flex:none;min-width:42px;min-height:42px;padding:0 8px;font-size:1.1rem;border-radius:10px}.dd-pick{position:absolute;right:0;bottom:0;width:42px;height:42px;opacity:0;pointer-events:none;border:0;padding:0}</style>');
+document.head.insertAdjacentHTML('beforeend','<style>.dd-w{position:relative;display:inline-flex;gap:6px;align-items:center;max-width:100%}.dd-w>input[type=text]{flex:1;min-width:0}.dd-btn{flex:none;min-width:42px;min-height:42px;padding:0 8px;font-size:1.1rem;border-radius:10px}.dd-pick{position:absolute;right:0;bottom:0;width:42px;height:42px;opacity:0;pointer-events:none;border:0;padding:0}</style>');
 var ISO=/\b(\d{4})-(\d{2})-(\d{2})\b/g;
 function text(n){
   var p=n.parentNode;if(!p||/^(TEXTAREA|SCRIPT|STYLE|OPTION)$/.test(p.nodeName))return;
